@@ -809,6 +809,83 @@ const hiddenShelf={x:-12,z:-16.4};
  for(let i=0;i<7;i++)cyl(.04,.04,3.0,M.iron,19.5+i*.55,-2.7,13.8,6);
 })();
 
+// ---------- SCHOOL + HOSPITAL per reference ----------
+(function(){
+ const sand=new THREE.MeshStandardMaterial({map:plasterTex,color:0xcbb59a,roughness:.92,bumpMap:plasterTex,bumpScale:.5});
+ // SCHOOL ground: stage + assembly hall curtains
+ box(12,.7,5,M.wood,44,.35,-10.5,scene,true);
+ const curtainM=new THREE.MeshStandardMaterial({color:0x6e1220,roughness:1});
+ box(1.6,4.2,.35,curtainM,38.2,2.1,-8.2);box(1.6,4.2,.35,curtainM,49.8,2.1,-8.2);
+ box(13,.5,.35,curtainM,44,4.35,-8.2);
+ const piano=box(1.6,1.05,.75,M.woodDark,44,1.22,-10.5,scene,true);
+ for(let r=0;r<3;r++)for(let i=0;i<6;i++)F.chair(40.5+i*1.5,-4.5+r*1.6,Math.PI);
+ roomLight(44,4.0,-8,0xffd9a0,12);
+ // SCHOOL top floor (4th, y18.4): principal office + locked safe
+ const Y4=18.4;
+ F.desk(52,4,Math.PI,Y4);F.chair(52,5.2,0,Y4);F.sofa(46,8,Math.PI,Y4);
+ F.shelf(58,9.5,Math.PI,Y4);F.shelf(40,9.5,Math.PI,Y4);
+ box(1.2,1.45,1.05,M.iron,60,Y4+.73,8.5,scene,true);
+ cyl(.24,.24,.1,M.brass,60,Y4+.85,7.92,16).rotation.x=Math.PI/2;
+ roomLight(52,Y4+3.9,6,0xffd9a0,12);
+ // SCHOOL 3rd floor computer glow row
+ const Y3=13.8;
+ for(let i=0;i<4;i++){F.desk(44+i*2.4,8,Math.PI,Y3);
+  const mon=box(.9,.58,.06,new THREE.MeshStandardMaterial({color:0x0a1420,
+   emissive:0x35c4ff,emissiveIntensity:1.1}),44+i*2.4,Y3+1.14,7.82);mon.castShadow=false;}
+ roomLight(48,Y3+3.9,7,0x9fd0ff,11);
+ // HOSPITAL ground reception + malfunctioning lift shaft
+ F.table(-52,5.5,4.2,1.1);F.chair(-52,6.9,Math.PI);
+ F.sofa(-60,8,Math.PI);F.sofa(-44,8,Math.PI);
+ for(let f=0;f<5;f++){const Y=f*4.6;
+  box(2.6,3.4,.25,M.iron,-38.5,Y+1.7,-6);
+  box(.08,3.2,.1,M.brass,-38.5,Y+1.6,-5.85);
+  const liftLight=new THREE.Mesh(new THREE.SphereGeometry(.1,8,8),
+   new THREE.MeshStandardMaterial({color:0x331111,emissive:0xff2e2e,emissiveIntensity:1.2}));
+  liftLight.position.set(-38.5,Y+3.65,-5.8);scene.add(liftLight);}
+ roomLight(-52,4.0,6,0xbfe0ff,12);
+ // HOSPITAL 1st floor 10-bed general ward (y4.6)
+ for(let i=0;i<5;i++){F.bed(-63+i*3.6,7.5,0,4.6,0x33506b);
+  F.bed(-63+i*3.6,-11,Math.PI,4.6,0x33506b);}
+ // HOSPITAL top floor quarantine isolation (y18.4): glass cells
+ for(let i=0;i<4;i++){const x=-62+i*6.5;
+  F.bed(x,7.5,0,Y4,0x9aa5a8);
+  const glass=box(4.6,3.4,.12,M.glass,x,Y4+1.7,5.2);glass.castShadow=false;
+  box(4.6,.18,.18,M.iron,x,Y4+3.45,5.2);}
+ roomLight(-52,Y4+3.9,7,0xbfe0ff,12);
+ // HOSPITAL 3rd floor clone patient rooms (y13.8)
+ for(let i=0;i<4;i++){F.bed(-62+i*6.5,-10.5,Math.PI,Y3,0x4a5a6b);
+  F.desk(-60+i*6.5,-7,0,Y3);}
+ // exterior: hospital arch balconies front
+ for(let f=0;f<5;f++){const y=f*4.6;
+  box(35,.22,1.7,sand,-52,y+1.02,10.9);
+  for(let i=0;i<12;i++){const a=new THREE.Mesh(
+   new THREE.TorusGeometry(1.25,.17,8,16,Math.PI),sand);
+   a.position.set(-66.5+i*2.65,y+3.35,11.65);scene.add(a);
+   cyl(.15,.18,2.3,sand,-67.8+i*2.65,y+2.2,11.65,8);}
+  box(35,.14,.14,sand,-52,y+1.75,11.7);}
+ // covered bridge school -> haveli
+ const bridgeY=9.2;
+ box(13,.35,4.2,M.stone,29.5,bridgeY,0);
+ box(13,.3,4.6,M.roof,29.5,bridgeY+3.1,0);
+ for(let i=0;i<5;i++){const a=new THREE.Mesh(
+  new THREE.TorusGeometry(1.05,.16,8,16,Math.PI),sand);
+  a.position.set(24.4+i*2.6,bridgeY+1.95,2.12);scene.add(a);
+  cyl(.14,.17,1.95,sand,23.3+i*2.6,bridgeY+.98,2.12,8);}
+ wallX(2.1,23,36,1.0,sand,[],bridgeY);
+ wallX(-2.1,23,36,3.0,sand,[],bridgeY);
+ // lamp posts + stretcher + ramp hospital front
+ for(const [x,z] of[[-34,16],[34,16],[-70,16],[70,16],[0,50]]){
+  cyl(.07,.1,3.6,M.iron,x,1.8,z,8,true);
+  const lamp=new THREE.Mesh(new THREE.SphereGeometry(.24,10,10),M.winLit);
+  lamp.position.set(x,3.75,z);scene.add(lamp);}
+ const stretcher=new THREE.Group();stretcher.position.set(-44,0,15);stretcher.rotation.y=.4;scene.add(stretcher);
+ box(.75,.14,2.2,M.white,0,.82,0,stretcher);
+ for(const sx of[-1,1])for(const sz of[-1,1]){
+  cyl(.05,.05,.8,M.iron,0,0,0,6);const leg=scene.children[scene.children.length-1];
+  scene.remove(leg);leg.position.set(sx*.3,.4,sz*.9);stretcher.add(leg);}
+ const ramp=box(4.5,.25,7,M.stone,-52,.45,14.5);ramp.rotation.x=.13;
+})();
+
 // ---------- player character (stylized, boy/girl) ----------
 const isGirl=localStorage.getItem('nf_char')==='girl';
 const skin=new THREE.MeshStandardMaterial({color:0xb98a68,roughness:.75});
