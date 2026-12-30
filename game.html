@@ -697,6 +697,118 @@ window.__basementOpen=false;
 // hidden door = library shelf, interact opens it (puzzle entry)
 const hiddenShelf={x:-12,z:-16.4};
 
+// ---------- ARCHITECTURE per reference: jharokha, arches, chhatri, bridge ----------
+(function(){
+ const sand=new THREE.MeshStandardMaterial({map:plasterTex,color:0xcbb59a,roughness:.92,bumpMap:plasterTex,bumpScale:.5});
+ function dome(x,y,z,r=1.6){
+  cyl(r*.82,r,.5,sand,x,y+.25,z,14);
+  const d=new THREE.Mesh(new THREE.SphereGeometry(r,18,12,0,Math.PI*2,0,Math.PI*.55),M.roof);
+  d.position.set(x,y+.45,z);d.castShadow=true;scene.add(d);
+  cyl(.05,.12,.8,M.brass,x,y+.45+r*.92,z,8);
+  for(let i=0;i<6;i++){const a=i/6*Math.PI*2;
+   cyl(.09,.11,1.15,sand,x+Math.cos(a)*r*.8,y-.55,z+Math.sin(a)*r*.8,8);}}
+ // chhatri domes: haveli corners + central magic dome
+ dome(-hw,12.9,hd,1.9);dome(hw,12.9,hd,1.9);dome(-hw,12.9,-hd,1.9);dome(hw,12.9,-hd,1.9);
+ dome(0,13.4,-10,2.7);
+ const candle=new THREE.Mesh(new THREE.SphereGeometry(.16,10,10),M.winLit);
+ candle.position.set(0,12.2,-10);scene.add(candle);
+ // jharokha balconies on haveli front (south), 2 levels
+ function jharokha(x,y,z){
+  const g=new THREE.Group();g.position.set(x,y,z);scene.add(g);
+  box(2.0,.22,1.05,sand,0,0,.5,g);
+  box(2.0,1.9,.14,sand,0,1.05,.98,g);
+  box(.14,1.9,1.0,sand,-.95,1.05,.5,g);box(.14,1.9,1.0,sand,.95,1.05,.5,g);
+  const win=new THREE.Mesh(new THREE.PlaneGeometry(1.25,1.35),M.glass);
+  win.position.set(0,1.1,1.06);g.add(win);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(1.65,.85,4),M.roof);
+  roof.position.set(0,2.45,.5);roof.rotation.y=Math.PI/4;roof.castShadow=true;g.add(roof);
+  for(let i=-2;i<=2;i++)box(.08,.62,.08,sand,i*.42,.42,1.0,g);}
+ for(const x of[-16,-8,8,16]){jharokha(x,5.7,hd);jharokha(x,9.6,hd);}
+ jharokha(0,9.6,hd);
+ // ground arches front: pillars + arch lintels
+ for(let x=-20;x<=20;x+=4){if(Math.abs(x)<3)continue;
+  cyl(.34,.42,4.4,sand,x,2.2,hd+1.5,12,true);
+  const arch=new THREE.Mesh(new THREE.TorusGeometry(1.85,.24,8,18,Math.PI),sand);
+  arch.position.set(x+2,4.35,hd+1.5);arch.castShadow=true;scene.add(arch);}
+ box(45,.5,1.7,M.roof,0,5.05,hd+1.5);
+ // vines on haveli front corners
+ for(const vx of[-21,-13,13,21])for(let i=0;i<7;i++){
+  const v=cyl(.05,.08,2.4,M.leaf,vx+(Math.random()-.5)*1.4,1.4+i*1.55,hd+.42,6);
+  v.rotation.z=(Math.random()-.5)*.5;
+  const leafBall=new THREE.Mesh(new THREE.SphereGeometry(.55+Math.random()*.4,10,8),M.leaf);
+  leafBall.position.set(vx+(Math.random()-.5)*1.8,1.8+i*1.55,hd+.55);scene.add(leafBall);}
+ // hospital red cross + fire escape
+ const crossM=new THREE.MeshStandardMaterial({color:0xa8232a,roughness:.7,emissive:0x3d060a,emissiveIntensity:.5});
+ box(.75,2.6,.18,crossM,-40,16.5,10.35);box(2.6,.75,.18,crossM,-40,16.5,10.35);
+ for(let f=0;f<5;f++){
+  const y=f*4.6;
+  box(7,.16,1.5,M.iron,-62,y+1.05,11.2);
+  for(let i=0;i<8;i++)box(.07,1.0,.07,M.iron,-65.3+i*.95,y+1.6,11.9);
+  box(7,.09,.09,M.iron,-62,y+2.1,11.9);
+  if(f<4)for(let i=0;i<9;i++)
+   box(1.15,.12,.62,M.iron,-64.8+i*.72,y+1.35+i*.5,11.2);}
+ // school bell tower + arch balconies
+ box(4.2,4.6,4.2,sand,52,25.3,8,scene,true);
+ const bellRoof=new THREE.Mesh(new THREE.ConeGeometry(3.4,2.2,4),M.roof);
+ bellRoof.position.set(52,28.7,8);bellRoof.rotation.y=Math.PI/4;scene.add(bellRoof);
+ const bell=cyl(.32,.62,1.0,M.brass,52,25.6,10.25,14);
+ for(let f=0;f<5;f++){const y=f*4.6;
+  box(35,.22,1.7,sand,52,y+1.02,10.9);
+  for(let i=0;i<12;i++){const a=new THREE.Mesh(
+   new THREE.TorusGeometry(1.25,.17,8,16,Math.PI),sand);
+   a.position.set(37.5+i*2.65,y+3.35,11.65);scene.add(a);
+   cyl(.15,.18,2.3,sand,36.2+i*2.65,y+2.2,11.65,8);}
+  box(35,.14,.14,sand,52,y+1.75,11.7);}
+ // covered connecting bridge hospital -> haveli (level 3)
+ const bridgeY=9.2;
+ box(13,.35,4.2,M.stone,-29.5,bridgeY,0);
+ box(13,.3,4.6,M.roof,-29.5,bridgeY+3.1,0);
+ for(let i=0;i<5;i++){const a=new THREE.Mesh(
+  new THREE.TorusGeometry(1.05,.16,8,16,Math.PI),sand);
+  a.position.set(-34.6+i*2.6,bridgeY+1.95,2.12);scene.add(a);
+  cyl(.14,.17,1.95,sand,-35.7+i*2.6,bridgeY+.98,2.12,8);}
+ wallX(2.1,-36,-23,1.0,sand,[],bridgeY);
+ wallX(-2.1,-36,-23,3.0,sand,[],bridgeY);
+ // grand hall chandelier over aangan centre
+ cyl(.05,.05,3.4,M.iron,0,10.6,0,8);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(1.25,.09,8,28),M.brass);
+ ring.rotation.x=Math.PI/2;ring.position.set(0,8.9,0);scene.add(ring);
+ for(let i=0;i<10;i++){const a=i/10*Math.PI*2;
+  const c=new THREE.Mesh(new THREE.SphereGeometry(.11,8,8),M.winLit);
+  c.position.set(Math.cos(a)*1.25,9.12,Math.sin(a)*1.25);scene.add(c);}
+ const chandLight=new THREE.PointLight(0xffd9a0,20,30,1.7);
+ chandLight.position.set(0,8.8,0);scene.add(chandLight);
+ // twin curved stairs visual in main hall (south aangan sides)
+ for(const sx of[-1,1])for(let i=0;i<12;i++){
+  const a=i/12*Math.PI*.62;
+  box(2.3,.3,1.0,M.stone,sx*(7.6-Math.sin(a)*3.4),.2+i*.46,6.8-Math.cos(a)*2.6)
+   .rotation.y=sx*a*.8;}
+ // pooja room NW ground: altar + diyas
+ box(2.2,1.15,.9,M.marble,-19.5,.58,-16.8,scene,true);
+ box(1.1,1.5,.5,sand,-19.5,1.9,-17.15);
+ const idol=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),M.brass);
+ idol.position.set(-19.5,1.55,-16.75);scene.add(idol);
+ for(const dx of[-.8,0,.8]){const d=new THREE.Mesh(
+  new THREE.SphereGeometry(.09,8,8),M.winLit);
+  d.position.set(-19.5+dx,1.28,-16.35);scene.add(d);}
+ roomLight(-19.5,3.2,-15.5,0xffb64d,10);
+ // servant rooms north ground beds
+ F.bed(-12,-15.5,0,0,0x555555);F.bed(-4,-15.5,0,0,0x555555);F.bed(12,-15.5,0,0,0x555555);
+ // store crates hiding spot west
+ for(const [x,z] of[[-20,6],[-18.6,6.2],[-19.3,7.6],[-20,8.8]])
+  box(1.15,1.15,1.15,M.wood,x,.58,z,scene,true);
+ // basement: flooded tunnel boat + generator + secret cell chains
+ const boat=new THREE.Group();boat.position.set(0,-3.85,-34);boat.rotation.y=.25;scene.add(boat);
+ box(1.5,.55,4.2,M.woodDark,0,.28,0,boat);
+ box(1.25,.4,.9,M.woodDark,0,.5,2.15,boat).rotation.x=-.5;
+ box(1.25,.4,.9,M.woodDark,0,.5,-2.15,boat).rotation.x=.5;
+ const gen=box(2.6,1.5,1.5,M.iron,6,-3.45,11,scene,true);
+ cyl(.55,.55,1.7,M.brass,6,-2.55,11,14).rotation.z=Math.PI/2;
+ const spark=new THREE.PointLight(0x9fd0ff,12,13,1.7);
+ spark.position.set(6,-2.3,10);scene.add(spark);
+ for(let i=0;i<7;i++)cyl(.04,.04,3.0,M.iron,19.5+i*.55,-2.7,13.8,6);
+})();
+
 // ---------- player character (stylized, boy/girl) ----------
 const isGirl=localStorage.getItem('nf_char')==='girl';
 const skin=new THREE.MeshStandardMaterial({color:0xb98a68,roughness:.75});
