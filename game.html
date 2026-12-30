@@ -167,22 +167,24 @@ path(CW,CD,0,0,M.marble);
 cyl(2.3,2.6,.8,M.stone,0,.4,0,18,true);cyl(.32,.5,1.7,M.stone,0,1.2,0,12);
 cyl(1.05,1.2,.35,M.stone,0,2.05,0,16);
 // wall with door/window gaps helper: segments along x at fixed z
-function wallX(z,x1,x2,h=H.h,mat=M.plaster,gaps=[]){
+function wallX(z,x1,x2,h=H.h,mat=M.plaster,gaps=[],yBase=0){
  let segs=[[x1,x2]];for(const g of gaps){const out=[];
   for(const s of segs){if(g[0]>s[0])out.push([s[0],Math.min(g[0],s[1])]);
    if(g[1]<s[1])out.push([Math.max(g[1],s[0]),s[1]]);}segs=out;}
  for(const s of segs){if(s[1]-s[0]<.15)continue;
-  box(s[1]-s[0],h,H.t,mat,(s[0]+s[1])/2,h/2,z,scene,true);}
+  const wm=box(s[1]-s[0],h,H.t,mat,(s[0]+s[1])/2,yBase+h/2,z);
+  colliders.push({x1:s[0],x2:s[1],z1:z-H.t/2,z2:z+H.t/2,y1:yBase,y2:yBase+h});}
  for(const g of gaps){const gh=g[2]||3.1; // lintel above gap
-  if(h>gh)box(g[1]-g[0],h-gh,H.t,mat,(g[0]+g[1])/2,(h+gh)/2,z);}}
-function wallZ(x,z1,z2,h=H.h,mat=M.plaster,gaps=[]){
+  if(h>gh)box(g[1]-g[0],h-gh,H.t,mat,(g[0]+g[1])/2,yBase+(h+gh)/2,z);}}
+function wallZ(x,z1,z2,h=H.h,mat=M.plaster,gaps=[],yBase=0){
  let segs=[[z1,z2]];for(const g of gaps){const out=[];
   for(const s of segs){if(g[0]>s[0])out.push([s[0],Math.min(g[0],s[1])]);
    if(g[1]<s[1])out.push([Math.max(g[1],s[0]),s[1]]);}segs=out;}
  for(const s of segs){if(s[1]-s[0]<.15)continue;
-  box(H.t,h,s[1]-s[0],mat,x,h/2,(s[0]+s[1])/2,scene,true);}
+  box(H.t,h,s[1]-s[0],mat,x,yBase+h/2,(s[0]+s[1])/2);
+  colliders.push({x1:x-H.t/2,x2:x+H.t/2,z1:s[0],z2:s[1],y1:yBase,y2:yBase+h});}
  for(const g of gaps){const gh=g[2]||3.1;
-  if(h>gh)box(H.t,h-gh,g[1]-g[0],mat,x,(h+gh)/2,(g[0]+g[1])/2);}}
+  if(h>gh)box(H.t,h-gh,g[1]-g[0],mat,x,yBase+(h+gh)/2,(g[0]+g[1])/2);}}
 const hw=H.w/2,hd=H.d/2,cw=CW/2,cd=CD/2;
 // outer walls (south main door gap, windows as high gaps with glass)
 wallX(hd,-hw,hw,H.h,M.plaster,[[-1.7,1.7,3.6],[-15,-12.6,3.4],[-8,-5.6,3.4],[5.6,8,3.4],[12.6,15,3.4]]);
@@ -329,6 +331,256 @@ for(const [x,z] of[[-12,12],[0,12],[12,12],[-12,-12],[0,-12],[12,-12],[-16,0],[1
  const pl=new THREE.PointLight(0xffc98a,16,20,1.7);pl.position.set(x,4.2,z);scene.add(pl);
  const bulb=new THREE.Mesh(new THREE.SphereGeometry(.16,10,10),M.winLit);
  bulb.position.set(x,4.35,z);scene.add(bulb);}
+// ---------- INTERIORS: furniture helpers ----------
+const F={
+ bed(x,z,rot=0,y=0,blanket=0x5a2e35){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);
+  box(1.1,.32,2.3,M.woodDark,0,.32,0,g);box(1.02,.18,2.15,M.white,0,.55,0,g);
+  box(1.02,.12,1.35,new THREE.MeshStandardMaterial({color:blanket,roughness:1}),0,.62,.34,g);
+  box(.72,.14,.42,M.white,0,.66,-.82,g);box(1.1,.95,.12,M.woodDark,0,.62,-1.18,g);
+  colliders.push({x1:x-.65,x2:x+.65,z1:z-1.25,z2:z+1.25,y1:y,y2:y+1});return g;},
+ desk(x,z,rot=0,y=0){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);
+  box(1.5,.09,.8,M.wood,0,.76,0,g);
+  for(const sx of[-1,1])for(const sz of[-1,1])box(.08,.74,.08,M.woodDark,sx*.66,.37,sz*.32,g);
+  colliders.push({x1:x-.8,x2:x+.8,z1:z-.5,z2:z+.5,y1:y,y2:y+1});return g;},
+ chair(x,z,rot=0,y=0){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);
+  box(.48,.07,.46,M.wood,0,.46,0,g);box(.48,.55,.07,M.wood,0,.78,-.22,g);
+  for(const sx of[-1,1])for(const sz of[-1,1])box(.06,.46,.06,M.woodDark,sx*.19,.23,sz*.18,g);return g;},
+ shelf(x,z,rot=0,y=0,books=true){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);
+  box(1.9,2.2,.42,M.woodDark,0,1.1,0,g);
+  const cols=[0x7a2e2e,0x2e4a7a,0x2e6b3a,0x8a6d2f,0x5a2e6b,0x9a9a92];
+  for(let s=0;s<4;s++){box(1.74,.06,.36,M.wood,0,.32+s*.52,.03,g);
+   if(books)for(let i=0;i<9;i++)if(Math.random()>.18)
+    box(.13,.38,.26,new THREE.MeshStandardMaterial({color:cols[(i+s)%6],roughness:.9}),
+     -.78+i*.19,.55+s*.52,.05,g);}
+  colliders.push({x1:x-1,x2:x+1,z1:z-.35,z2:z+.35,y1:y,y2:y+2.2});return g;},
+ wardrobe(x,z,rot=0,y=0){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);
+  box(1.5,2.25,.62,M.wood,0,1.13,0,g);
+  box(.04,1.9,.05,M.brass,-.08,1.1,.34,g);box(.04,1.9,.05,M.brass,.08,1.1,.34,g);
+  colliders.push({x1:x-.85,x2:x+.85,z1:z-.45,z2:z+.45,y1:y,y2:y+2.25});return g;},
+ toilet(x,z,rot=0,y=0){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);
+  const c=cyl(.3,.24,.42,M.white,0,0,0,12);scene.remove(c);c.position.set(0,.21,.1);g.add(c);
+  box(.62,.55,.24,M.white,0,.72,-.28,g);box(.56,.07,.56,M.white,0,.45,.1,g);return g;},
+ sink(x,z,rot=0,y=0){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);
+  box(.72,.14,.52,M.white,0,.82,0,g);cyl(.07,.09,.8,M.iron,0,0,0,8);
+  const p=scene.children[scene.children.length-1];scene.remove(p);p.position.set(0,.4,0);g.add(p);
+  const mir=box(.62,.85,.05,M.glass,0,1.55,-.24,g);mir.castShadow=false;return g;},
+ board(x,z,rot=0,y=0){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);
+  box(3.4,1.5,.09,new THREE.MeshStandardMaterial({color:0x1d3329,roughness:.85}),0,1.75,0,g);
+  box(3.55,.1,.12,M.wood,0,2.54,0,g);box(3.55,.1,.12,M.wood,0,.96,0,g);return g;},
+ sofa(x,z,rot=0,y=0){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;scene.add(g);
+  const m=new THREE.MeshStandardMaterial({color:0x4a2f3a,roughness:1});
+  box(2.3,.55,.95,m,0,.42,0,g);box(2.3,.85,.28,m,0,.85,-.38,g);
+  box(.3,.75,.95,m,-1.15,.6,0,g);box(.3,.75,.95,m,1.15,.6,0,g);
+  colliders.push({x1:x-1.3,x2:x+1.3,z1:z-.6,z2:z+.6,y1:y,y2:y+1.2});return g;},
+ table(x,z,w=2.6,d=1.1,y=0){box(w,.1,d,M.wood,x,y+.78,z);
+  for(const sx of[-1,1])for(const sz of[-1,1])
+   box(.1,.76,.1,M.woodDark,x+sx*(w/2-.12),y+.38,z+sz*(d/2-.12));
+  colliders.push({x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2,y1:y,y2:y+1});},
+};
+function roomLight(x,y,z,c=0xffc98a,i=13){const pl=new THREE.PointLight(c,i,18,1.7);
+ pl.position.set(x,y,z);scene.add(pl);
+ const b=new THREE.Mesh(new THREE.SphereGeometry(.15,10,10),M.winLit);
+ b.position.set(x,y+.12,z);scene.add(b);}
+
+// ---------- HOSPITAL WING interior (cx -52) ----------
+(function(){
+ const cx=-52,cz=-2;
+ // corridor walls with room doors
+ wallX(cz+3,cx-17,cx+17,4.6,M.plasterDark,
+  [[cx-14,cx-12.2],[cx-6,cx-4.2],[cx+2,cx+3.8],[cx+10,cx+11.8]]);
+ wallX(cz-3,cx-17,cx+17,4.6,M.plasterDark,
+  [[cx-12,cx-10.2],[cx-4,cx-2.2],[cx+4,cx+5.8],[cx+12,cx+13.8]]);
+ for(const dx of[-8,0,8]){wallZ(cx+dx,cz+3,cz+12,4.6,M.plasterDark,[]);
+  wallZ(cx+dx,cz-12,cz-3,4.6,M.plasterDark,[]);}
+ // WARD (south-west): 6 beds
+ for(let i=0;i<3;i++){F.bed(cx-14.5+i*3.4,cz+9.6,0,0,0x33506b);
+  F.bed(cx-14.5+i*3.4,cz+5.2,Math.PI,0,0x33506b);}
+ roomLight(cx-12,3.9,cz+7.5,0xbfe0ff,12);
+ // OPERATION THEATRE (south-east)
+ F.table(cx+12.5,cz+7.5,2.6,1.1);box(2.3,.16,.95,M.white,cx+12.5,.92,cz+7.5);
+ const otLamp=cyl(.55,.75,.35,M.iron,cx+12.5,3.1,cz+7.5,14);
+ const otLight=new THREE.PointLight(0xd8ecff,20,15,1.6);
+ otLight.position.set(cx+12.5,2.8,cz+7.5);scene.add(otLight);
+ F.shelf(cx+15.8,cz+10.8,Math.PI);F.desk(cx+9.5,cz+10.6);
+ // MEDICINE ROOM (south middle-east) shelves
+ F.shelf(cx+2,cz+11,Math.PI);F.shelf(cx+4.2,cz+11,Math.PI);F.shelf(cx+6.4,cz+11,Math.PI);
+ F.desk(cx+4,cz+6);roomLight(cx+4,3.9,cz+8,0xbfffd8,11);
+ // RECEPTION (south middle-west)
+ F.table(cx-4,cz+7,3.4,1);F.chair(cx-4,cz+8.4,Math.PI);F.shelf(cx-6.5,cz+11,Math.PI);
+ // MORTUARY (north-west): drawer wall
+ for(let r=0;r<3;r++)for(let cI=0;cI<4;cI++)
+  box(1.5,.72,.9,M.iron,cx-14.8+cI*1.65,.5+r*.82,cz-10.9);
+ F.table(cx-12,cz-6.5,2.6,1.05);roomLight(cx-12,3.9,cz-8,0x9fc4ff,10);
+ // DOCTOR CABIN (north middle)
+ F.desk(cx-3,cz-8);F.chair(cx-3,cz-9.2,0);F.shelf(cx-6.5,cz-11,0);F.sofa(cx+1,cz-10.5,0);
+ roomLight(cx-3,3.9,cz-8);
+ // WASHROOMS (north-east)
+ F.toilet(cx+10,cz-10.8,0);F.toilet(cx+12,cz-10.8,0);F.toilet(cx+14,cz-10.8,0);
+ F.sink(cx+10.5,cz-5.2,Math.PI);F.sink(cx+13,cz-5.2,Math.PI);
+ wallZ(cx+11,cz-12,cz-8.6,4.6,M.plasterDark,[[cz-10.4,cz-8.8]]);
+ wallZ(cx+13.4,cz-12,cz-8.6,4.6,M.plasterDark,[[cz-10.4,cz-8.8]]);
+ roomLight(cx+12,3.9,cz-8,0xd8ecff,10);
+ // corridor benches
+ F.sofa(cx-10,cz+1.8,0);F.sofa(cx+10,cz-1.8,Math.PI);
+})();
+
+// ---------- SCHOOL WING interior (cx 52) ----------
+(function(){
+ const cx=52,cz=-2;
+ wallX(cz+3,cx-17,cx+17,4.6,M.plasterDark,
+  [[cx-14,cx-12.2],[cx-6,cx-4.2],[cx+2,cx+3.8],[cx+10,cx+11.8]]);
+ wallX(cz-3,cx-17,cx+17,4.6,M.plasterDark,
+  [[cx-12,cx-10.2],[cx-4,cx-2.2],[cx+4,cx+5.8],[cx+12,cx+13.8]]);
+ for(const dx of[-8,0,8]){wallZ(cx+dx,cz+3,cz+12,4.6,M.plasterDark,[]);
+  wallZ(cx+dx,cz-12,cz-3,4.6,M.plasterDark,[]);}
+ // CLONE CLASSROOMS x4 (identical desks + board)
+ function classroom(rx,rz,flip){
+  F.board(rx,rz+(flip?-3.9:3.9),flip?0:Math.PI);
+  for(let r=0;r<3;r++)for(let cI=0;cI<3;cI++){
+   const dx=rx-2.4+cI*2.4,dz=rz+(flip?1:-1)*(2.2-r*1.9);
+   F.desk(dx,dz,flip?Math.PI:0);F.chair(dx,dz+(flip?-.75:.75),flip?0:Math.PI);}
+  roomLight(rx,3.9,rz,0xffe2b0,11);}
+ classroom(cx-12.5,cz+7.5,false);classroom(cx-4,cz+7.5,false);
+ classroom(cx-12.5,cz-7.5,true);classroom(cx+4,cz-7.5,true);
+ // SCIENCE LAB (south-east)
+ for(let i=0;i<3;i++){F.table(cx+10+i*3.2,cz+6,2.6,1.1);
+  for(let j=0;j<3;j++){const fl=cyl(.09,.13,.34,
+   new THREE.MeshStandardMaterial({color:[0x37d67a,0x3fa7ff,0xff5b6a][j],
+    emissive:[0x0d5c2e,0x0d3a5c,0x5c0d18][j],emissiveIntensity:.8,roughness:.2}),
+   cx+9.4+i*3.2+j*.55,1.02,cz+6,10);fl.castShadow=false;}}
+ F.shelf(cx+15.8,cz+10.8,Math.PI);roomLight(cx+12.5,3.9,cz+8,0xbfffd8,12);
+ // PRINCIPAL ROOM (north-west... north middle-west)
+ F.desk(cx-3.5,cz-8.5);F.chair(cx-3.5,cz-9.7,0);F.sofa(cx-3.5,cz-5.6,Math.PI);
+ F.shelf(cx-7,cz-11,0);
+ const safe=box(1.1,1.3,1.0,M.iron,cx+.5,.65,cz-10.8,scene,true);
+ cyl(.22,.22,.1,M.brass,cx+.5,.75,cz-10.25,16).rotation.x=Math.PI/2;
+ roomLight(cx-3.5,3.9,cz-8);
+ // COMPUTER ROOM (south middle-east)
+ for(let i=0;i<3;i++){F.desk(cx+2.2+i*2.2,cz+9.8,Math.PI);
+  const mon=box(.85,.55,.06,new THREE.MeshStandardMaterial({color:0x0a1420,
+   emissive:0x2e7ab8,emissiveIntensity:.85}),cx+2.2+i*2.2,1.12,cz+9.65);
+  mon.castShadow=false;F.chair(cx+2.2+i*2.2,cz+8.7,0);}
+ roomLight(cx+4,3.9,cz+8,0xbfe0ff,10);
+ // LIBRARY (north-east)
+ F.shelf(cx+9,cz-11,0);F.shelf(cx+11.2,cz-11,0);F.shelf(cx+13.4,cz-11,0);
+ F.table(cx+11.5,cz-6.5,3.2,1.2);F.chair(cx+10.5,cz-5.5,Math.PI);F.chair(cx+12.5,cz-5.5,Math.PI);
+ roomLight(cx+11.5,3.9,cz-8);
+ // WASHROOM (north middle-east small)
+ F.toilet(cx+6.8,cz-10.8,0);F.sink(cx+5.6,cz-5.2,Math.PI);
+})();
+
+// ---------- HAVELI ground furniture ----------
+(function(){
+ F.sofa(-12,13,Math.PI);F.sofa(12,13,Math.PI);F.table(0,13.5,3.6,1.2);
+ F.shelf(-20,13,Math.PI/2);F.wardrobe(20,10,-Math.PI/2);
+ // kitchen counters south-west room
+ box(5.5,.95,1.1,M.stone,-17,.48,17.6,scene,true);
+ box(1.1,.95,4.5,M.stone,-21.6,.48,14.5,scene,true);
+ // dining north
+ F.table(0,-13,5,1.6);for(let i=0;i<4;i++){F.chair(-1.8+i*1.2,-11.8,Math.PI);
+  F.chair(-1.8+i*1.2,-14.2,0);}
+ // bedrooms ground side rooms
+ F.bed(-19,-12,0);F.wardrobe(-21.5,-7,Math.PI/2);
+ F.bed(19,12,Math.PI);F.desk(20.5,-12);
+ // washrooms ground
+ F.toilet(-20,17.2,0);F.sink(-17.5,17.4,0);
+ F.toilet(20,-17.2,Math.PI);F.sink(17.5,-17.4,Math.PI);
+ // hidden room behind library shelf (north-west): shelf + dark niche
+ F.shelf(-12,-17.6,0);
+ box(2.4,3.1,.3,M.woodDark,-9.4,1.55,-17.8,scene,true);
+})();
+
+// ---------- HAVELI FIRST FLOOR (y 5.55) ----------
+(function(){
+ const Y=5.55,Hh=3.7;
+ // floor slab ring (stairwell opening SE)
+ box(H.w,.28,(hd-cd)+1,M.wood,0,Y-.14,(hd+cd)/2);
+ box(H.w,.28,(hd-cd)+1,M.wood,0,Y-.14,-(hd+cd)/2);
+ box((hw-cw)+1,.28,CD,M.wood,-(hw+cw)/2,Y-.14,0);
+ box((hw-cw)+1,.28,CD,M.wood,(hw+cw)/2,Y-.14,0);
+ // outer walls first floor
+ wallX(hd,-hw,hw,Hh,M.plaster,[[-14,-11.8,2.9],[-6,-3.8,2.9],[3.8,6,2.9],[11.8,14,2.9]],Y);
+ wallX(-hd,-hw,hw,Hh,M.plaster,[[-13,-10.8,2.9],[-3,-.8,2.9],[7,9.2,2.9]],Y);
+ wallZ(-hw,-hd,hd,Hh,M.plaster,[[-9,-6.8,2.9],[5,7.2,2.9]],Y);
+ wallZ(hw,-hd,hd,Hh,M.plaster,[[-7,-4.8,2.9],[7,9.2,2.9]],Y);
+ // courtyard railing
+ for(let x=-cw;x<=cw;x+=1.9){box(.09,1.05,.09,M.iron,x,Y+.52,cd);
+  box(.09,1.05,.09,M.iron,x,Y+.52,-cd);}
+ box(CW,.09,.12,M.wood,0,Y+1.06,cd);box(CW,.09,.12,M.wood,0,Y+1.06,-cd);
+ colliders.push({x1:-cw,x2:cw,z1:cd-.25,z2:cd+.25,y1:Y,y2:Y+1.2});
+ colliders.push({x1:-cw,x2:cw,z1:-cd-.25,z2:-cd+.25,y1:Y,y2:Y+1.2});
+ // inner walls with doors (veranda ring walkway between railing and rooms)
+ wallX(cd+2.6,-hw,hw,Hh,M.plasterDark,[[-15,-13.2],[-5,-3.2],[3,4.8],[12,13.8]],Y);
+ wallX(-cd-2.6,-hw,hw,Hh,M.plasterDark,[[-14,-12.2],[-4,-2.2],[5,6.8],[13,14.8]],Y);
+ wallZ(-cw-2.6,-hd,hd,Hh,M.plasterDark,[[-5,-3.2],[4,5.8]],Y);
+ wallZ(cw+2.6,-hd,hd,Hh,M.plasterDark,[[-5,-3.2],[4,5.8]],Y);
+ for(const x of[-9,0,9]){wallZ(x,cd+2.6,hd,Hh,M.plasterDark,[],Y);
+  wallZ(x,-hd,-cd-2.6,Hh,M.plasterDark,[],Y);}
+ // BEDROOMS south
+ F.bed(-14,15.5,0,Y,0x6b2e4a);F.wardrobe(-20.5,15,Math.PI/2,Y);F.desk(-11,17.4,Math.PI,Y);
+ F.bed(-4,15.5,0,Y,0x2e4a6b);F.wardrobe(-7.5,17.5,Math.PI,Y);
+ F.bed(5,15.5,0,Y,0x3a5a34);F.shelf(8,17.6,Math.PI,Y);
+ roomLight(-14,Y+3.2,14);roomLight(5,Y+3.2,14);
+ // LIBRARY north-west + hidden passage shelf
+ F.shelf(-19,-17.6,0,Y);F.shelf(-16.8,-17.6,0,Y);F.shelf(-14.6,-17.6,0,Y);
+ F.table(-16,-13,3.2,1.2,Y);F.chair(-17,-12,Math.PI,Y);F.chair(-15,-12,Math.PI,Y);
+ roomLight(-16,Y+3.2,-14);
+ // GHOST MAGIC ROOM north centre
+ const magic=new THREE.Mesh(new THREE.RingGeometry(1.7,1.95,40),
+  new THREE.MeshStandardMaterial({color:0x8a1a2e,emissive:0x5c0d18,emissiveIntensity:.9}));
+ magic.rotation.x=-Math.PI/2;magic.position.set(0,Y+.03,-14.5);scene.add(magic);
+ const magic2=new THREE.Mesh(new THREE.RingGeometry(.8,.95,32),magic.material);
+ magic2.rotation.x=-Math.PI/2;magic2.position.set(0,Y+.03,-14.5);scene.add(magic2);
+ for(let i=0;i<8;i++){const a=i/8*Math.PI*2;
+  const cd2=cyl(.07,.09,.42,M.white,Math.cos(a)*1.85,Y+.21,-14.5+Math.sin(a)*1.85,8);
+  const fl=new THREE.Mesh(new THREE.SphereGeometry(.07,8,8),M.winLit);
+  fl.position.set(Math.cos(a)*1.85,Y+.5,-14.5+Math.sin(a)*1.85);scene.add(fl);}
+ F.table(0,-17.3,2.2,.9,Y);F.wardrobe(-4,-17.4,0,Y);
+ roomLight(0,Y+3,-14.5,0xff8a9a,12);
+ // CLONE ROOMS north-east x2 identical + east side x2
+ function cloneRoom(rx,rz){F.bed(rx-1.6,rz,0,Y,0x444444);F.desk(rx+1.8,rz+1.6,Math.PI,Y);
+  F.wardrobe(rx+2.6,rz-1.8,0,Y);roomLight(rx,Y+3.1,rz,0xcfd8ff,9);}
+ cloneRoom(13.5,-14.5);cloneRoom(19,-14.5);
+ // WASHROOMS first floor west/east
+ F.toilet(-20,4.5,0,Y);F.sink(-17.5,4.8,0,Y);F.toilet(20,-4.5,Math.PI,Y);F.sink(17.5,-4.8,Math.PI,Y);
+ // kids room east
+ F.bed(18,4,Math.PI,Y,0xb87a2e);F.desk(20.5,7,0,Y);
+ const ball=new THREE.Mesh(new THREE.SphereGeometry(.34,14,12),
+  new THREE.MeshStandardMaterial({color:0xb83a3a,roughness:.6}));
+ ball.position.set(16,Y+.34,7);ball.castShadow=true;scene.add(ball);
+ roomLight(18,Y+3.1,5);
+ // stairs to third floor NW
+ for(let i=0;i<11;i++)box(2.6,.3,.95,M.stone,-19.5,Y+.15+i*.36,-16.5+i*.95);
+})();
+
+// ---------- HAVELI THIRD FLOOR / ATTIC (y 9.45) ----------
+(function(){
+ const Y=9.45,Hh=3.2;
+ box(H.w,.28,(hd-cd)+1,M.wood,0,Y-.14,(hd+cd)/2);
+ box(H.w,.28,(hd-cd)+1,M.wood,0,Y-.14,-(hd+cd)/2);
+ box((hw-cw)+1,.28,CD,M.wood,-(hw+cw)/2,Y-.14,0);
+ box((hw-cw)+1,.28,CD,M.wood,(hw+cw)/2,Y-.14,0);
+ wallX(hd,-hw,hw,Hh,M.plasterDark,[[-10,-8,2.5],[0,2,2.5],[10,12,2.5]],Y);
+ wallX(-hd,-hw,hw,Hh,M.plasterDark,[[-6,-4,2.5],[6,8,2.5]],Y);
+ wallZ(-hw,-hd,hd,Hh,M.plasterDark,[[0,2,2.5]],Y);
+ wallZ(hw,-hd,hd,Hh,M.plasterDark,[[-4,-2,2.5]],Y);
+ wallX(cd+2.6,-hw,hw,Hh,M.plasterDark,[[-12,-10.2],[0,1.8],[12,13.8]],Y);
+ wallX(-cd-2.6,-hw,hw,Hh,M.plasterDark,[[-12,-10.2],[2,3.8]],Y);
+ // attic store: crates, old furniture, clone room, washroom
+ for(const [x,z] of[[-18,14],[-16.6,14.2],[-17.3,15.6],[14,15],[15.4,14.6],[-18,-14],[17,-15]])
+  box(1.15,1.15,1.15,M.wood,x,Y+.58,z,scene,false);
+ F.wardrobe(-20,10,Math.PI/2,Y);F.bed(18,12,Math.PI,Y,0x555555);
+ F.desk(4,16.5,Math.PI,Y);F.shelf(-6,17.6,Math.PI,Y);
+ F.bed(-14,-14.5,0,Y,0x444444);F.desk(-10.5,-12.5,Math.PI,Y); // clone attic room
+ F.toilet(20,-16.5,Math.PI,Y);F.sink(17.5,-16.8,Math.PI,Y);
+ roomLight(0,Y+2.8,14,0xffc98a,11);roomLight(-14,Y+2.8,-14,0xcfd8ff,9);
+ // roof over third floor ring
+ box(H.w+1,.3,(hd-cd)+1.4,M.roof,0,Y+Hh+.15,(hd+cd)/2);
+ box(H.w+1,.3,(hd-cd)+1.4,M.roof,0,Y+Hh+.15,-(hd+cd)/2);
+ box((hw-cw)+1.4,.3,CD,M.roof,-(hw+cw)/2,Y+Hh+.15,0);
+ box((hw-cw)+1.4,.3,CD,M.roof,(hw+cw)/2,Y+Hh+.15,0);
+})();
+
 // ---------- player character (stylized, boy/girl) ----------
 const isGirl=localStorage.getItem('nf_char')==='girl';
 const skin=new THREE.MeshStandardMaterial({color:0xb98a68,roughness:.75});
@@ -356,7 +608,7 @@ torch.castShadow=false;scene.add(torch,torch.target);
 const glow=new THREE.PointLight(0xffc98a,5,7,1.8);scene.add(glow);
 
 const P={pos:new THREE.Vector3(0,0,30),yaw:Math.PI,camYaw:Math.PI,camPitch:.24,
- speed:0,crouch:false,sprint:false,battery:100,walkPhase:0};
+ speed:0,y:0,crouch:false,sprint:false,battery:100,walkPhase:0};
 player.position.copy(P.pos);player.rotation.y=P.yaw;
 camera.position.set(P.pos.x,3.4,P.pos.z+5.2);camera.lookAt(P.pos.x,1.55,P.pos.z);
 
@@ -425,8 +677,9 @@ function placeName(x,z){
  if(z>32)return'PARKING · MAIN GATE';
  if(z<-40)return'NADI KI TARAF';
  return'HAVELI ESTATE';}
-function collide(p){
+function collide(p,py=0){
  for(const c of colliders){
+  if(c.y1!==undefined&&(py<c.y1-.4||py>c.y2-.4))continue;
   if(p.x>c.x1-.42&&p.x<c.x2+.42&&p.z>c.z1-.42&&p.z<c.z2+.42){
    const dl=Math.abs(p.x-(c.x1-.42)),dr=Math.abs(p.x-(c.x2+.42));
    const dt=Math.abs(p.z-(c.z1-.42)),db=Math.abs(p.z-(c.z2+.42));
@@ -454,8 +707,23 @@ function tick(){
  }else P.walkPhase*=0.9;
  P.pos.x=Math.max(-76,Math.min(76,P.pos.x));
  P.pos.z=Math.max(-56,Math.min(56.5,P.pos.z));
- collide(P.pos);
- player.position.copy(P.pos);player.rotation.y=P.yaw;
+ collide(P.pos,P.y||0);
+ // floor height: stairs + upper floors
+ let targetY=0;
+ const inHaveli=Math.abs(P.pos.x)<hw&&Math.abs(P.pos.z)<hd;
+ if(inHaveli&&(P.y>2.5||(P.pos.x>17.5&&P.pos.x<21.5&&P.pos.z>6&&P.pos.z<17.5))){
+  targetY=5.55;
+  if(P.pos.x>17.5&&P.pos.x<21.5&&P.pos.z>6&&P.pos.z<17.5&&P.y<5.4)
+   targetY=Math.max(0,Math.min(5.55,(17.5-P.pos.z)/11.5*5.55));
+ }
+ if(inHaveli&&P.y>8||(inHaveli&&P.pos.x<-17.5&&P.pos.x>-21.5&&P.pos.z>-17.5&&P.pos.z<-6&&P.y>5)){
+  targetY=9.45;
+  if(P.pos.x<-17.5&&P.pos.x>-21.5&&P.pos.z>-17.5&&P.pos.z<-6&&P.y<9.3)
+   targetY=5.55+Math.max(0,Math.min(3.9,(P.pos.z+17.5)/11.5*3.9));
+ }
+ if(!inHaveli)targetY=0;
+ P.y+=(targetY-P.y)*Math.min(1,dt*7);
+ player.position.set(P.pos.x,P.y,P.pos.z);player.rotation.y=P.yaw;
 player.rotation.y=P.yaw;
  const sw=Math.sin(P.walkPhase)*(mag>.12?.62:0);
  legL.rotation.x=sw;legR.rotation.x=-sw;
@@ -469,16 +737,16 @@ player.rotation.y=P.yaw;
  const dist=P.crouch?4.4:5.2;
  const cx=P.pos.x-Math.sin(P.camYaw)*Math.cos(P.camPitch)*dist;
  const cz=P.pos.z-Math.cos(P.camYaw)*Math.cos(P.camPitch)*dist;
- const cy=2.0+Math.sin(P.camPitch)*dist;
+ const cy=P.y+2.0+Math.sin(P.camPitch)*dist;
  const k=1-Math.exp(-dt*14);
  camera.position.x+=(cx-camera.position.x)*k;
  camera.position.y+=(cy-camera.position.y)*k;
  camera.position.z+=(cz-camera.position.z)*k;
- camera.lookAt(P.pos.x+Math.sin(P.camYaw)*1.4,1.45,P.pos.z+Math.cos(P.camYaw)*1.4);
+ camera.lookAt(P.pos.x+Math.sin(P.camYaw)*1.4,P.y+1.45,P.pos.z+Math.cos(P.camYaw)*1.4);
  // torch follows facing
  const fx=Math.sin(P.yaw),fz=Math.cos(P.yaw);
- torch.position.set(P.pos.x+fx*.4,1.45,P.pos.z+fz*.4);
- torch.target.position.set(P.pos.x+fx*16,1.0,P.pos.z+fz*16);
+ torch.position.set(P.pos.x+fx*.4,P.y+1.45,P.pos.z+fz*.4);
+ torch.target.position.set(P.pos.x+fx*16,P.y+1.0,P.pos.z+fz*16);
  glow.position.copy(torch.position);
  P.battery=Math.max(0,P.battery-dt*.12);
  torch.intensity=P.battery>0?58:0;
