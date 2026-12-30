@@ -1,0 +1,476 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>NIGHTFALL: The Last Key</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:Georgia,serif;color:#e8ddc4;touch-action:none}
+#c{position:fixed;inset:0}
+.hud{position:fixed;z-index:5;user-select:none}
+#keys{top:10px;left:12px;background:rgba(0,0,0,.55);border:1px solid #6b5a35;border-radius:20px;padding:6px 14px;font-size:15px}
+#torchHud{top:10px;left:110px;background:rgba(0,0,0,.55);border:1px solid #6b5a35;border-radius:20px;padding:6px 12px;font-size:12px}
+#bar{width:80px;height:7px;background:#333;border-radius:4px;display:inline-block;vertical-align:middle;margin-left:6px}
+#barFill{height:100%;width:100%;background:#f3d98b;border-radius:4px}
+#topRight{top:10px;right:12px;display:flex;gap:8px}
+.tbtn{width:42px;height:42px;border-radius:50%;background:rgba(0,0,0,.55);border:1px solid #6b5a35;color:#e8ddc4;font-size:18px}
+#joy{left:22px;bottom:22px;width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.35)}
+#stick{position:absolute;left:34px;top:34px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.28);border:1px solid rgba(255,255,255,.5)}
+#btns{right:18px;bottom:18px;display:grid;grid-template-columns:64px 64px;gap:10px}
+.abtn{width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.5);border:1.5px solid rgba(232,221,196,.55);color:#e8ddc4;font-size:10px;letter-spacing:1px;font-family:Georgia,serif}
+.abtn.on{background:rgba(122,16,16,.75)}
+#sprint{grid-column:2;width:76px;height:76px}
+#msg{left:50%;bottom:16%;transform:translateX(-50%);background:rgba(0,0,0,.65);border:1px solid #6b5a35;border-radius:12px;padding:8px 18px;font-size:14px;opacity:0;transition:opacity .4s;white-space:nowrap}
+#place{top:12px;left:50%;transform:translateX(-50%);letter-spacing:4px;font-size:13px;text-shadow:0 2px 8px #000}
+#mapWrap{position:fixed;inset:0;z-index:9;background:rgba(2,8,18,.94);display:none;align-items:center;justify-content:center}
+#mapBox{position:relative;width:min(94vw,1100px)}
+#mapBox img{width:100%;display:block;border:1px solid #3d5a78}
+#dot{position:absolute;width:14px;height:14px;border-radius:50%;background:#ff3b30;border:2px solid #fff;transform:translate(-50%,-50%);box-shadow:0 0 12px #ff3b30}
+#mapClose{position:absolute;top:-46px;right:0}
+#start{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
+#start h1{letter-spacing:8px;font-size:min(6vw,40px);font-weight:400}
+#start p{color:#b7a97f;font-size:14px;max-width:520px;line-height:1.6}
+#start button{background:linear-gradient(180deg,#8c1414,#5c0b0b);color:#f3e5c3;border:1px solid #c9a227;border-radius:12px;padding:14px 54px;font-size:20px;letter-spacing:5px;font-family:Georgia,serif}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="hud" id="keys">🗝️ 0 / 3</div>
+<div class="hud" id="torchHud">🔦 TORCH<span id="bar"><span id="barFill" style="display:block"></span></span></div>
+<div class="hud" id="place">MAIN HAVELI</div>
+<div class="hud" id="topRight"><button class="tbtn" id="mapBtn">🗺️</button><button class="tbtn" id="pauseBtn">⏸</button></div>
+<div class="hud" id="joy"><div id="stick"></div></div>
+<div class="hud" id="btns"><button class="abtn" id="sprint">🏃<br>SPRINT</button><button class="abtn" id="crouch">🧎<br>CROUCH</button><button class="abtn" id="interact" style="display:none">✋<br>OPEN</button></div>
+<div class="hud" id="msg"></div>
+<div id="mapWrap"><div id="mapBox"><button class="tbtn" id="mapClose">✕</button><img src="map.jpg" alt="Haveli map"><div id="dot"></div></div></div>
+<div id="start"><h1>NIGHTFALL</h1><p>THE LAST KEY<br><br>Structure demo — Main Haveli ground floor, aangan, garden, parking aur gate. Left joystick se chalo, right side screen ghumakar camera ghumao.</p><button id="enter">ENTER</button></div>
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x060a14);
+scene.fog=new THREE.FogExp2(0x0a101d,0.011);
+const camera=new THREE.PerspectiveCamera(58,1,0.1,400);
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+
+// ---------- procedural PBR textures ----------
+function tex(draw,size=256,rx=1,ry=1){
+ const cv=document.createElement('canvas');cv.width=cv.height=size;draw(cv.getContext('2d'),size);
+ const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
+ t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
+function noise(g,s,n,cols,aMax=0.25){for(let i=0;i<n;i++){g.globalAlpha=Math.random()*aMax;g.fillStyle=cols[i%cols.length];
+ g.fillRect(Math.random()*s,Math.random()*s,2+Math.random()*22,2+Math.random()*22);}g.globalAlpha=1;}
+const plasterTex=tex((g,s)=>{g.fillStyle='#8a7a63';g.fillRect(0,0,s,s);noise(g,s,900,['#6e5f4b','#9c8a6e','#57493a','#a89478']);
+ g.strokeStyle='rgba(40,32,24,.5)';for(let i=0;i<14;i++){g.beginPath();let x=Math.random()*s,y=0;g.moveTo(x,y);
+ while(y<s){y+=18;x+=(Math.random()-.5)*22;g.lineTo(x,y);}g.stroke();}},256,3,1.4);
+const brickTex=tex((g,s)=>{g.fillStyle='#5d4a3d';g.fillRect(0,0,s,s);const bh=16,bw=52;
+ for(let y=0;y<s/bh;y++)for(let x=-1;x<s/bw+1;x++){g.fillStyle=['#7a4a38','#6b4030','#83523e','#5f382a'][(x+y*3+9)%4];
+  g.fillRect(x*bw+(y%2?bw/2:0)+2,y*bh+2,bw-4,bh-4);}noise(g,s,500,['#3d2c22','#8f6a52']);},256,4,2);
+const stoneTex=tex((g,s)=>{g.fillStyle='#4c4a48';g.fillRect(0,0,s,s);const t=64;
+ for(let y=0;y<s/t;y++)for(let x=0;x<s/t;x++){g.fillStyle=['#5a5754','#4a4845','#625e59','#413f3d'][(x*2+y)%4];
+  g.fillRect(x*t+2,y*t+2,t-4,t-4);}noise(g,s,700,['#2e2c2a','#77726c']);},256,10,10);
+const marbleTex=tex((g,s)=>{g.fillStyle='#9a958c';g.fillRect(0,0,s,s);const t=64;
+ for(let y=0;y<s/t;y++)for(let x=0;x<s/t;x++){g.fillStyle=(x+y)%2?'#8d877e':'#a8a29a';g.fillRect(x*t+1,y*t+1,t-2,t-2);}
+ g.strokeStyle='rgba(90,85,78,.45)';for(let i=0;i<26;i++){g.beginPath();g.moveTo(Math.random()*s,Math.random()*s);
+ g.bezierCurveTo(Math.random()*s,Math.random()*s,Math.random()*s,Math.random()*s,Math.random()*s,Math.random()*s);g.stroke();}
+ noise(g,s,300,['#6e6860','#bab4aa'],0.15);},256,6,5);
+const woodTex=tex((g,s)=>{g.fillStyle='#4a3220';g.fillRect(0,0,s,s);
+ for(let i=0;i<70;i++){g.strokeStyle=`rgba(${30+Math.random()*50},${18+Math.random()*30},10,.55)`;g.lineWidth=1+Math.random()*2;
+  g.beginPath();const y=Math.random()*s;g.moveTo(0,y);g.bezierCurveTo(s*.3,y+6,s*.6,y-6,s,y+3);g.stroke();}},256,1,2);
+const grassTex=tex((g,s)=>{g.fillStyle='#1d2b18';g.fillRect(0,0,s,s);noise(g,s,2600,['#2a3d20','#16220f','#38502a','#0f180b'],0.6);},256,16,16);
+const asphaltTex=tex((g,s)=>{g.fillStyle='#2b2b2e';g.fillRect(0,0,s,s);noise(g,s,2200,['#1c1c1f','#3a3a3e','#45454a'],0.5);},256,8,4);
+const roofTex=tex((g,s)=>{g.fillStyle='#3d2b26';g.fillRect(0,0,s,s);const t=32;
+ for(let y=0;y<s/t;y++)for(let x=0;x<s/t;x++){g.fillStyle=['#54382e','#472f27','#5f4034'][(x+y)%3];
+  g.beginPath();g.arc(x*t+t/2,y*t+t,t/2,Math.PI,0);g.fill();}},256,8,3);
+function pbr(map,rough=0.92,metal=0){return new THREE.MeshStandardMaterial({map,bumpMap:map,bumpScale:0.6,roughness:rough,metalness:metal});}
+const M={
+ plaster:pbr(plasterTex,0.95), plasterDark:new THREE.MeshStandardMaterial({map:plasterTex,color:0x9a8d7c,roughness:.97,bumpMap:plasterTex,bumpScale:.6}),
+ brick:pbr(brickTex,0.96), stone:pbr(stoneTex,0.9), marble:pbr(marbleTex,0.42),
+ wood:pbr(woodTex,0.8), woodDark:new THREE.MeshStandardMaterial({map:woodTex,color:0x8a6a4d,roughness:.85,bumpMap:woodTex,bumpScale:.5}),
+ grass:pbr(grassTex,1), asphalt:pbr(asphaltTex,0.97), roof:pbr(roofTex,0.95),
+ iron:new THREE.MeshStandardMaterial({color:0x23262b,roughness:.48,metalness:.85}),
+ brass:new THREE.MeshStandardMaterial({color:0x9a7a34,roughness:.34,metalness:.9}),
+ glass:new THREE.MeshStandardMaterial({color:0x9fc4d8,roughness:.08,metalness:.1,transparent:true,opacity:.34}),
+ winLit:new THREE.MeshStandardMaterial({color:0x2a2416,emissive:0xffb64d,emissiveIntensity:.55,roughness:.4}),
+ leaf:new THREE.MeshStandardMaterial({color:0x1e3319,roughness:1}),
+ trunk:pbr(woodTex,1), white:new THREE.MeshStandardMaterial({color:0xcfc8ba,roughness:.9}),
+};
+const colliders=[];
+function box(w,h,d,mat,x,y,z,parent=scene,collide=false){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);
+ m.castShadow=true;m.receiveShadow=true;parent.add(m);
+ if(collide)colliders.push({x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2});
+ return m;}
+function cyl(rt,rb,h,mat,x,y,z,seg=14,collide=false){
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);m.position.set(x,y,z);
+ m.castShadow=true;m.receiveShadow=true;scene.add(m);
+ if(collide)colliders.push({x1:x-rt,x2:x+rt,z1:z-rt,z2:z+rt});return m;}
+
+// ---------- lights ----------
+scene.add(new THREE.HemisphereLight(0x44557a,0x1c1610,0.95));
+const moon=new THREE.DirectionalLight(0xaec6e8,1.6);moon.position.set(-40,60,-30);
+moon.castShadow=true;moon.shadow.mapSize.set(2048,2048);
+moon.shadow.camera.left=-75;moon.shadow.camera.right=75;moon.shadow.camera.top=75;moon.shadow.camera.bottom=-75;
+scene.add(moon);
+const moonBall=new THREE.Mesh(new THREE.SphereGeometry(3.2,20,20),
+ new THREE.MeshBasicMaterial({color:0xe8eef7}));moonBall.position.set(-90,72,-120);scene.add(moonBall);
+
+// ---------- ground / estate ----------
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(240,190),M.grass);
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+// river (north, -z)
+const river=new THREE.Mesh(new THREE.PlaneGeometry(240,20),
+ new THREE.MeshStandardMaterial({color:0x14304a,roughness:.12,metalness:.35}));
+river.rotation.x=-Math.PI/2;river.position.set(0,0.03,-72);scene.add(river);
+// paths
+function path(w,d,x,z,mat=M.stone){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);
+ p.rotation.x=-Math.PI/2;p.position.set(x,0.04,z);p.receiveShadow=true;scene.add(p);return p;}
+path(7,34,0,38);path(120,5,0,22);path(5,26,-52,40);path(34,5,34,20);
+// parking
+path(42,17,-8,44,M.asphalt);
+for(let i=0;i<6;i++){const l=box(0.14,0.03,6.4,M.white,-26+i*7.2,0.07,44);l.castShadow=false;}
+// basketball / football court
+path(36,20,44,42,new THREE.MeshStandardMaterial({color:0x274435,roughness:.9}));
+const courtLine=(w,d,x,z)=>{const l=box(w,0.03,d,M.white,x,0.07,z);l.castShadow=false;};
+courtLine(34,.18,44,33);courtLine(34,.18,44,51);courtLine(.18,18,27.4,42);courtLine(.18,18,60.6,42);courtLine(.18,18,44,42);
+const circle=new THREE.Mesh(new THREE.RingGeometry(2.7,2.9,40),M.white);
+circle.rotation.x=-Math.PI/2;circle.position.set(44,0.07,42);scene.add(circle);
+for(const sx of[-1,1]){cyl(.09,.09,3.6,M.iron,44+sx*15.4,1.8,42,8,true);
+ box(1.7,1.1,.08,M.white,44+sx*15,3.35,42);
+ const hoop=new THREE.Mesh(new THREE.TorusGeometry(.34,.035,8,20),M.brass);
+ hoop.rotation.x=Math.PI/2;hoop.position.set(44+sx*14.4,3.0,42);scene.add(hoop);}
+// boundary wall + main gate
+function wallRun(x1,z1,x2,z2,h=3.4,mat=M.brick){
+ const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);
+ const m=box(len,h,0.55,mat,(x1+x2)/2,h/2,(z1+z2)/2);
+ m.rotation.y=-Math.atan2(dz,dx);
+ colliders.push({x1:Math.min(x1,x2)-.3,x2:Math.max(x1,x2)+.3,z1:Math.min(z1,z2)-.3,z2:Math.max(z1,z2)+.3});
+ box(len,.32,.8,M.stone,(x1+x2)/2,h+.16,(z1+z2)/2).rotation.y=m.rotation.y;return m;}
+wallRun(-78,58,-6,58);wallRun(6,58,78,58);wallRun(-78,-58,-78,58);wallRun(78,-58,78,58);wallRun(-78,-58,78,-58);
+// gate pillars + iron gate (locked structure)
+for(const sx of[-1,1]){box(1.5,5.2,1.5,M.plaster,sx*6,2.6,58,scene,true);
+ cyl(.05,.85,1.3,M.roof,sx*6,5.85,58,4);
+ const lamp=new THREE.Mesh(new THREE.SphereGeometry(.3,12,12),M.winLit);lamp.position.set(sx*6,4.6,57.1);scene.add(lamp);
+ const pl=new THREE.PointLight(0xffb64d,14,15,1.8);pl.position.set(sx*6,4.6,56.6);scene.add(pl);}
+for(let i=0;i<17;i++)cyl(.045,.045,3.9,M.iron,-5.2+i*.65,2.15,58,6);
+box(11,.16,.12,M.iron,0,4.05,58);box(11,.16,.12,M.iron,0,.5,58);
+colliders.push({x1:-6,x2:6,z1:57.6,z2:58.4});
+
+// ---------- MAIN HAVELI (ground floor ring around aangan) ----------
+const H={w:46,d:38,h:5.2,t:.6}; // outer, wall height, thickness
+const CW=19,CD=15; // courtyard
+// floors
+path(H.w,H.d,0,0,M.stone);
+path(CW,CD,0,0,M.marble);
+// courtyard fountain (dry, structure)
+cyl(2.3,2.6,.8,M.stone,0,.4,0,18,true);cyl(.32,.5,1.7,M.stone,0,1.2,0,12);
+cyl(1.05,1.2,.35,M.stone,0,2.05,0,16);
+// wall with door/window gaps helper: segments along x at fixed z
+function wallX(z,x1,x2,h=H.h,mat=M.plaster,gaps=[]){
+ let segs=[[x1,x2]];for(const g of gaps){const out=[];
+  for(const s of segs){if(g[0]>s[0])out.push([s[0],Math.min(g[0],s[1])]);
+   if(g[1]<s[1])out.push([Math.max(g[1],s[0]),s[1]]);}segs=out;}
+ for(const s of segs){if(s[1]-s[0]<.15)continue;
+  box(s[1]-s[0],h,H.t,mat,(s[0]+s[1])/2,h/2,z,scene,true);}
+ for(const g of gaps){const gh=g[2]||3.1; // lintel above gap
+  if(h>gh)box(g[1]-g[0],h-gh,H.t,mat,(g[0]+g[1])/2,(h+gh)/2,z);}}
+function wallZ(x,z1,z2,h=H.h,mat=M.plaster,gaps=[]){
+ let segs=[[z1,z2]];for(const g of gaps){const out=[];
+  for(const s of segs){if(g[0]>s[0])out.push([s[0],Math.min(g[0],s[1])]);
+   if(g[1]<s[1])out.push([Math.max(g[1],s[0]),s[1]]);}segs=out;}
+ for(const s of segs){if(s[1]-s[0]<.15)continue;
+  box(H.t,h,s[1]-s[0],mat,x,h/2,(s[0]+s[1])/2,scene,true);}
+ for(const g of gaps){const gh=g[2]||3.1;
+  if(h>gh)box(H.t,h-gh,g[1]-g[0],mat,x,(h+gh)/2,(g[0]+g[1])/2);}}
+const hw=H.w/2,hd=H.d/2,cw=CW/2,cd=CD/2;
+// outer walls (south main door gap, windows as high gaps with glass)
+wallX(hd,-hw,hw,H.h,M.plaster,[[-1.7,1.7,3.6],[-15,-12.6,3.4],[-8,-5.6,3.4],[5.6,8,3.4],[12.6,15,3.4]]);
+wallX(-hd,-hw,hw,H.h,M.plaster,[[-14,-11.6,3.4],[-4,-1.6,3.4],[6,8.4,3.4],[15,17.4,3.4]]);
+wallZ(-hw,-hd,hd,H.h,M.plaster,[[-12,-9.6,3.4],[-2,1,3.4],[9,11.4,3.4]]);
+wallZ(hw,-hd,hd,H.h,M.plaster,[[-11,-8.6,3.4],[0,3,3.4],[10,12.4,3.4]]);
+// window glass + bars on outer gaps
+function windowPane(x,z,rotY,lit=false){
+ const g=new THREE.Group();g.position.set(x,2.15,z);g.rotation.y=rotY;scene.add(g);
+ const p=new THREE.Mesh(new THREE.PlaneGeometry(2.3,2.3),lit?M.winLit:M.glass);g.add(p);
+ for(let i=-1;i<=1;i++)box(.07,2.3,.07,M.iron,i*.7,0,.04,g);
+ box(2.4,.1,.12,M.woodDark,0,1.18,.03,g);box(2.4,.1,.12,M.woodDark,0,-1.18,.03,g);
+ colliders.push({x1:x-1.15,x2:x+1.15,z1:z-1.15,z2:z+1.15});}
+[[-13.8,hd,0],[-6.8,hd,0],[6.8,hd,0],[13.8,hd,0]].forEach((w,i)=>windowPane(w[0],w[1],w[2],i===1));
+[[-12.8,-hd,Math.PI],[-2.8,-hd,Math.PI],[7.2,-hd,Math.PI],[16.2,-hd,Math.PI]].forEach(w=>windowPane(w[0],w[1],w[2]));
+[[-hw,-10.8,Math.PI/2],[-hw,-.5,Math.PI/2],[-hw,10.2,Math.PI/2]].forEach((w,i)=>windowPane(w[0],w[1],w[2],i===0));
+[[hw,-9.8,-Math.PI/2],[hw,1.5,-Math.PI/2],[hw,11.2,-Math.PI/2]].forEach(w=>windowPane(w[0],w[1],w[2]));
+// courtyard inner walls with arched openings (doors to rooms/veranda)
+wallX(cd,-cw-6.5,cw+6.5,H.h,M.plasterDark,[[-13,-11],[-6.5,-4.5],[-1.3,1.3,3.4],[4.5,6.5],[11,13]]);
+wallX(-cd,-cw-6.5,cw+6.5,H.h,M.plasterDark,[[-12,-10],[-4,-2],[2,4],[10,12]]);
+wallZ(-cw,-cd,cd,H.h,M.plasterDark,[[-4.5,-2.5],[2.5,4.5]]);
+wallZ(cw,-cd,cd,H.h,M.plasterDark,[[-4.5,-2.5],[2.5,4.5]]);
+// room partitions (south strip rooms, north strip, side rooms)
+for(const x of[-16,-8,8,16]){wallZ(x,cd,hd);wallZ(x,-hd,-cd);}
+for(const z of[-6,6]){wallX(z,-hw,-cw);wallX(z,cw,hw);}
+// corner towers
+for(const sx of[-1,1])for(const sz of[-1,1]){
+ cyl(2.6,2.9,H.h+2.6,M.plaster,sx*hw,(H.h+2.6)/2,sz*hd,16,true);
+ cyl(.1,3.3,2.2,M.roof,sx*hw,H.h+3.7,sz*hd,16);
+ const w=new THREE.Mesh(new THREE.PlaneGeometry(.9,1.5),M.winLit);
+ w.position.set(sx*hw+sx*1.9,5.6,sz*hd+sz*1.9);w.lookAt(sx*hw*2,5.6,sz*hd*2);scene.add(w);}
+// roof slab ring + parapet (upper floors structure hint)
+function roofSlab(w,d,x,z){box(w,.35,d,M.roof,x,H.h+.18,z);}
+roofSlab(H.w+1.2,(hd-cd)+1,0,(hd+cd)/2);roofSlab(H.w+1.2,(hd-cd)+1,0,-(hd+cd)/2);
+roofSlab((hw-cw)+1,CD,-(hw+cw)/2,0);roofSlab((hw-cw)+1,CD,(hw+cw)/2,0);
+box(H.w+1.2,.9,.4,M.plaster,0,H.h+.8,hd+.4);box(H.w+1.2,.9,.4,M.plaster,0,H.h+.8,-hd-.4);
+box(.4,.9,H.d+1.2,M.plaster,-hw-.4,H.h+.8,0);box(.4,.9,H.d+1.2,M.plaster,hw+.4,H.h+.8,0);
+// second floor shell (structure only, front + sides, no interior yet)
+const H2=H.h+.35;
+wallX(hd-.4,-hw+1,hw-1,3.6,M.plaster,[[-14,-11.8,2.9],[-6,-3.8,2.9],[3.8,6,2.9],[11.8,14,2.9]]);
+scene.children.slice(-8).forEach(m=>{if(m.position&&Math.abs(m.position.z-(hd-.4))<.1)m.position.y+=H2;});
+for(const wx of[-12.9,-4.9,4.9,12.9])windowPane(wx,hd-.4,0,wx===-4.9),
+ scene.children[scene.children.length-1].position.y=H2+2.0;
+box(H.w,.3,H.d,M.roof,0,H2+3.75,0);
+// entrance steps + pillars + main door (locked, 3 locks visual)
+for(let i=0;i<3;i++)box(7-i*1.1,.22,1.1,M.stone,0,.11+i*.22,hd+1.7-i*.75);
+for(const sx of[-1,1]){cyl(.42,.5,4.6,M.plaster,sx*3.1,2.3,hd+1.15,12,true);
+ box(1.15,.4,1.15,M.stone,sx*3.1,4.8,hd+1.15);}
+box(8.2,.5,2.6,M.roof,0,5.25,hd+1.1);
+const doorL=box(1.65,3.55,.16,M.wood,-.84,1.78,hd);const doorR=box(1.65,3.55,.16,M.wood,.84,1.78,hd);
+colliders.push({x1:-1.7,x2:1.7,z1:hd-.35,z2:hd+.35});
+for(let i=0;i<3;i++){const lk=box(.34,.42,.14,M.brass,0,1.1+i*.85,hd+.16);lk.castShadow=false;}
+// veranda pillars around aangan
+for(let x=-cw;x<=cw;x+=3.8){cyl(.24,.3,H.h,M.plaster,x,H.h/2,cd+1.6,10,true);
+ cyl(.24,.3,H.h,M.plaster,x,H.h/2,-cd-1.6,10,true);}
+for(let z=-cd+3.4;z<cd;z+=3.8){cyl(.24,.3,H.h,M.plaster,-cw-1.6,H.h/2,z,10,true);
+ cyl(.24,.3,H.h,M.plaster,cw+1.6,H.h/2,z,10,true);}
+// interior doors (some open, some closed) on room gaps
+const doors=[];
+function makeDoor(x,z,rotY,open=false){
+ const pivot=new THREE.Group();pivot.position.set(x,0,z);pivot.rotation.y=rotY;scene.add(pivot);
+ const d=box(1.9,3.05,.12,M.wood,.95,1.53,0,pivot);
+ box(.16,.16,.2,M.brass,1.68,1.45,.1,pivot);
+ pivot.userData={open,angle:open?-1.85:0,target:open?-1.85:0};
+ pivot.rotation.y=rotY+pivot.userData.angle;
+ doors.push({pivot,x:x+Math.cos(rotY)*.95,z:z-Math.sin(rotY)*.95,rotY});
+ return pivot;}
+makeDoor(-13,cd,0,true);makeDoor(4.5,cd,0,false);makeDoor(11,cd,0,true);
+makeDoor(-12,-cd,0,false);makeDoor(2,-cd,0,true);
+makeDoor(-cw,-4.5,Math.PI/2,true);makeDoor(cw,2.5,-Math.PI/2,false);
+// stairs inside south-east room area (structure to upper floor)
+for(let i=0;i<11;i++)box(2.6,.32,.95,M.stone,19.5,.16+i*.42,16.5-i*.95);
+// wall lamps in aangan (warm points, few for perf)
+for(const [x,z] of[[-cw,0],[cw,0],[0,cd],[0,-cd]]){
+ const s=new THREE.Mesh(new THREE.SphereGeometry(.22,10,10),M.winLit);
+ s.position.set(x,3.4,z);scene.add(s);
+ const pl=new THREE.PointLight(0xffa64d,10,17,1.9);pl.position.set(x,3.4,z);scene.add(pl);}
+
+// ---------- hospital & school shells (structure only) ----------
+function wing(cx,cz,w,d,litIdx){
+ path(w+2,d+2,cx,cz,M.stone);
+ wallX(cz+d/2,cx-w/2,cx+w/2,4.6,M.plasterDark,[[-1.4,1.4,3.2]].map(g=>[g[0]+cx,g[1]+cx,g[2]]));
+ wallX(cz-d/2,cx-w/2,cx+w/2,4.6,M.plasterDark,[]);
+ wallZ(cx-w/2,cz-d/2,cz+d/2,4.6,M.plasterDark,[]);
+ wallZ(cx+w/2,cz-d/2,cz+d/2,4.6,M.plasterDark,[]);
+ box(w+1,.35,d+1,M.roof,cx,4.78,cz);
+ box(w+1,.7,.35,M.plasterDark,cx,5.3,cz+d/2+.3);box(w+1,.7,.35,M.plasterDark,cx,5.3,cz-d/2-.3);
+ for(let i=0;i<6;i++){const wx=cx-w/2+4+i*(w-8)/5;
+  if(Math.abs(wx-cx)>2.4)windowPane(wx,cz+d/2,0,i===litIdx),
+   scene.children[scene.children.length-1].position.y=2.0;}
+ // connecting corridor to haveli
+ const dir=cx<0?1:-1,from=cx+dir*w/2,to=dir*hw;
+ path(Math.abs(to-from),4.6,(from+to)/2,0,M.stone);
+ wallX(2.3,Math.min(from,to),Math.max(from,to),3.4,M.plasterDark,[]);
+ wallX(-2.3,Math.min(from,to),Math.max(from,to),3.4,M.plasterDark,[]);
+ box(Math.abs(to-from),.3,5.4,M.roof,(from+to)/2,3.55,0);}
+wing(-52,-2,34,24,2);   // hospital (left)
+wing(52,-2,34,24,4);    // school (right)
+// guard hut
+box(6,3.1,.5,M.plaster,18,1.55,40.5,scene,true);box(6,3.1,.5,M.plaster,18,1.55,34.5,scene,true);
+box(.5,3.1,6,M.plaster,15,1.55,37.5,scene,true);
+wallZ(21,34.5,40.5,3.1,M.plaster,[[36.6,38.4,2.4]]);
+box(7,.3,7,M.roof,18,3.3,37.5);windowPane(16.6,40.5,0,true);
+// garden: hedges, trees, old well
+function hedge(w,d,x,z){box(w,1.05,d,M.leaf,x,.52,z,scene,true);}
+hedge(26,1.1,-52,26);hedge(1.1,20,-65,37);hedge(1.1,20,-39,37);hedge(10,1.1,-60,48);hedge(10,1.1,-44,48);
+hedge(1.1,9,-52,31);hedge(9,1.1,-58,42);
+function tree(x,z,s=1){cyl(.22*s,.34*s,2.6*s,M.trunk,x,1.3*s,z,8,true);
+ for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.SphereGeometry((1.7-i*.35)*s,12,10),M.leaf);
+  c.position.set(x+(Math.random()-.5)*.8,(3.1+i*.95)*s,z+(Math.random()-.5)*.8);
+  c.castShadow=true;scene.add(c);}}
+[[-62,31],[-44,31],[-62,45],[-43,45],[-70,10],[-70,-24],[70,12],[70,-26],[-34,50],[30,52],[66,50],[-30,-34],[32,-34]]
+ .forEach(p=>tree(p[0],p[1],.9+Math.random()*.5));
+// old well
+cyl(1.7,1.85,1.05,M.brick,-52,.52,40,18,true);
+cyl(1.35,1.35,.2,new THREE.MeshStandardMaterial({color:0x05080c,roughness:.2}),-52,1.02,40,18);
+for(const sx of[-1,1])cyl(.09,.09,2.5,M.wood,-52+sx*1.7,1.25,40,8);
+box(3.9,.14,.14,M.wood,-52,2.45,40);
+// parked old cars (structure shapes)
+function car(x,z,rot,color){
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
+ const paint=new THREE.MeshStandardMaterial({color,roughness:.38,metalness:.55});
+ box(1.85,.62,4.4,paint,0,.62,0,g);box(1.65,.58,2.3,paint,0,1.18,-.15,g);
+ box(1.5,.5,.08,M.glass,0,1.2,1.02,g);box(1.5,.5,.08,M.glass,0,1.2,-1.32,g);
+ for(const sx of[-1,1])for(const sz of[-1,1]){
+  const w=cyl(.36,.36,.26,M.iron,0,0,0,14);w.rotation.z=Math.PI/2;
+  w.position.set(sx*.88,.36,sz*1.45);scene.remove(w);g.add(w);}
+ colliders.push({x1:x-1.2,x2:x+1.2,z1:z-2.4,z2:z+2.4});}
+car(-20,44,0,0x5a2020);car(-6,44.4,.06,0x2c3e50);car(6,43.8,-.05,0x4d4d42);
+// scattered structure props: crates, barrels near store side
+for(const [x,z] of[[26,24],[27.3,24.2],[26.6,25.4],[-27,23],[-28.2,24]]){
+ box(1.05,1.05,1.05,M.wood,x,.53,z,scene,true);}
+for(const [x,z] of[[24.6,25.6],[-25.6,25.2],[63,26]])cyl(.42,.42,1.05,M.iron,x,.53,z,14,true);
+
+// ---------- player character (stylized, boy/girl) ----------
+const isGirl=localStorage.getItem('nf_char')==='girl';
+const skin=new THREE.MeshStandardMaterial({color:0xb98a68,roughness:.75});
+const cloth=new THREE.MeshStandardMaterial({color:isGirl?0x7e1a2c:0x2e3340,roughness:.92});
+const jeans=new THREE.MeshStandardMaterial({color:0x2c3a55,roughness:.95});
+const hairM=new THREE.MeshStandardMaterial({color:0x0d0b09,roughness:.95});
+const player=new THREE.Group();scene.add(player);
+const torso=box(.52,.72,.3,cloth,0,1.12,0,player);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.21,18,16),skin);
+head.position.y=1.72;head.castShadow=true;player.add(head);
+const hair=new THREE.Mesh(new THREE.SphereGeometry(.225,18,14,0,Math.PI*2,0,Math.PI*.58),hairM);
+hair.position.set(0,1.76,-.015);player.add(hair);
+if(isGirl){const pony=cyl(.07,.045,.62,hairM,0,0,0,8);scene.remove(pony);
+ pony.position.set(0,1.42,-.24);pony.rotation.x=.25;player.add(pony);}
+function limb(w,len,mat,x,y){const p=new THREE.Group();p.position.set(x,y,0);player.add(p);
+ box(w,len,w,mat,0,-len/2,0,p);return p;}
+const armL=limb(.15,.62,cloth,-.35,1.42),armR=limb(.15,.62,cloth,.35,1.42);
+const legL=limb(.18,.78,jeans,-.15,.78),legR=limb(.18,.78,jeans,.15,.78);
+box(.2,.1,.34,M.white,-.15,.05,.05,legL);box(.2,.1,.34,M.white,.15,.05,.05,legR);
+// torch in right hand
+const torchBody=cyl(.045,.055,.24,M.iron,0,0,0,10);scene.remove(torchBody);
+torchBody.rotation.x=Math.PI/2.4;torchBody.position.set(0,-.66,.1);armR.add(torchBody);
+const torch=new THREE.SpotLight(0xffd9a0,60,42,.62,.45,1.6);
+torch.castShadow=true;torch.shadow.mapSize.set(1024,1024);scene.add(torch,torch.target);
+const glow=new THREE.PointLight(0xffc98a,5,7,1.8);scene.add(glow);
+
+const P={pos:new THREE.Vector3(0,0,5),yaw:Math.PI,camYaw:Math.PI,camPitch:.32,
+ speed:0,crouch:false,sprint:false,battery:100,walkPhase:0};
+player.position.copy(P.pos);player.rotation.y=P.yaw;
+camera.position.set(P.pos.x,3.6,P.pos.z+5.4);camera.lookAt(P.pos.x,1.55,P.pos.z);
+
+// ---------- controls ----------
+const joy={x:0,y:0,id:null};const joyEl=document.getElementById('joy'),stick=document.getElementById('stick');
+function joyMove(e){const r=joyEl.getBoundingClientRect();
+ let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+ const m=Math.hypot(dx,dy),max=r.width/2-8;
+ if(m>max){dx*=max/m;dy*=max/m;}
+ stick.style.left=(34+dx)+'px';stick.style.top=(34+dy)+'px';
+ joy.x=dx/max;joy.y=dy/max;}
+joyEl.addEventListener('pointerdown',e=>{joy.id=e.pointerId;joyEl.setPointerCapture(e.pointerId);joyMove(e);});
+joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joy.id)joyMove(e);});
+const joyEnd=e=>{if(e.pointerId===joy.id){joy.id=null;joy.x=joy.y=0;
+ stick.style.left='34px';stick.style.top='34px';}};
+joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
+let camDrag=null;
+canvas.addEventListener('pointerdown',e=>{camDrag={id:e.pointerId,x:e.clientX,y:e.clientY};});
+canvas.addEventListener('pointermove',e=>{if(!camDrag||e.pointerId!==camDrag.id)return;
+ const sens=parseFloat(localStorage.getItem('nf_sens')||'1');
+ P.camYaw-=(e.clientX-camDrag.x)*.0052*sens;
+ P.camPitch=Math.max(.05,Math.min(1.15,P.camPitch+(e.clientY-camDrag.y)*.004*sens));
+ camDrag.x=e.clientX;camDrag.y=e.clientY;});
+canvas.addEventListener('pointerup',()=>camDrag=null);
+const sprintBtn=document.getElementById('sprint'),crouchBtn=document.getElementById('crouch'),
+ interactBtn=document.getElementById('interact');
+sprintBtn.addEventListener('pointerdown',e=>{e.preventDefault();P.sprint=true;sprintBtn.classList.add('on');});
+addEventListener('pointerup',()=>{P.sprint=false;sprintBtn.classList.remove('on');});
+crouchBtn.addEventListener('click',()=>{P.crouch=!P.crouch;crouchBtn.classList.toggle('on',P.crouch);});
+const keys={};
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let nearDoor=null;
+interactBtn.addEventListener('click',()=>{if(!nearDoor)return;
+ const u=nearDoor.pivot.userData;u.open=!u.open;u.target=u.open?-1.85:0;
+ showMsg(u.open?'Darwaza khula':'Darwaza band');});
+const msgEl=document.getElementById('msg');let msgT=null;
+function showMsg(t){msgEl.textContent=t;msgEl.style.opacity=1;
+ clearTimeout(msgT);msgT=setTimeout(()=>msgEl.style.opacity=0,2200);}
+// map
+const mapWrap=document.getElementById('mapWrap'),dot=document.getElementById('dot');
+document.getElementById('mapBtn').onclick=()=>{mapWrap.style.display='flex';updateDot();};
+document.getElementById('mapClose').onclick=()=>mapWrap.style.display='none';
+function updateDot(){ // world x[-80,80] z[-60,60] -> blueprint approx
+ dot.style.left=((P.pos.x+80)/160*100)+'%';
+ dot.style.top=((P.pos.z+62)/124*100)+'%';}
+document.getElementById('pauseBtn').onclick=()=>showMsg('Pause — structure demo');
+document.getElementById('enter').onclick=async()=>{
+ document.getElementById('start').style.display='none';
+ try{await document.documentElement.requestFullscreen();
+  await screen.orientation.lock('landscape');}catch(e){}
+ showMsg('Tum aangan me ho — kamre ghumo, map dekho');};
+const placeEl=document.getElementById('place');
+function placeName(x,z){
+ if(Math.abs(x)<cw&&Math.abs(z)<cd)return'AANGAN';
+ if(Math.abs(x)<hw&&Math.abs(z)<hd)return'MAIN HAVELI';
+ if(x<-34&&Math.abs(z+2)<15)return'HOSPITAL WING';
+ if(x>34&&Math.abs(z+2)<15)return'SCHOOL WING';
+ if(x<-36&&z>22)return'GARDEN';
+ if(z>34&&x>24)return'FOOTBALL / BASKETBALL COURT';
+ if(z>32)return'PARKING · MAIN GATE';
+ if(z<-40)return'NADI KI TARAF';
+ return'HAVELI ESTATE';}
+function collide(p){
+ for(const c of colliders){
+  if(p.x>c.x1-.42&&p.x<c.x2+.42&&p.z>c.z1-.42&&p.z<c.z2+.42){
+   const dl=Math.abs(p.x-(c.x1-.42)),dr=Math.abs(p.x-(c.x2+.42));
+   const dt=Math.abs(p.z-(c.z1-.42)),db=Math.abs(p.z-(c.z2+.42));
+   const m=Math.min(dl,dr,dt,db);
+   if(m===dl)p.x=c.x1-.42;else if(m===dr)p.x=c.x2+.42;
+   else if(m===dt)p.z=c.z1-.42;else p.z=c.z2+.42;}}}
+const clock=new THREE.Clock();
+function tick(){
+ requestAnimationFrame(tick);
+ const dt=Math.min(clock.getDelta(),.05);
+ // input vector (joystick + keyboard)
+ let ix=joy.x,iz=joy.y;
+ if(keys['w'])iz-=1;if(keys['s'])iz+=1;if(keys['a'])ix-=1;if(keys['d'])ix+=1;
+ const mag=Math.min(1,Math.hypot(ix,iz));
+ const sprinting=P.sprint||keys['shift'];
+ const speed=P.crouch?1.7:(sprinting?6.4:3.6);
+ if(mag>.12){
+  const ang=Math.atan2(ix,-iz)+P.camYaw;
+  P.pos.x+=Math.sin(ang)*speed*mag*dt;
+  P.pos.z+=Math.cos(ang)*speed*mag*dt;
+  let dy=ang-P.yaw;while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
+  P.yaw+=dy*Math.min(1,dt*10);
+  P.walkPhase+=dt*(sprinting?11:7.5)*mag;
+ }else P.walkPhase*=0.9;
+ P.pos.x=Math.max(-76,Math.min(76,P.pos.x));
+ P.pos.z=Math.max(-56,Math.min(56.5,P.pos.z));
+ collide(P.pos);
+ player.position.copy(P.pos);player.rotation.y=P.yaw;
+camera.position.set(P.pos.x,3.6,P.pos.z+5.4);camera.lookAt(P.pos.x,1.55,P.pos.z);player.rotation.y=P.yaw;
+ const sw=Math.sin(P.walkPhase)*(mag>.12?.62:0);
+ legL.rotation.x=sw;legR.rotation.x=-sw;
+ armL.rotation.x=-sw*.8;armR.rotation.x=-.95+sw*.12; // torch arm forward
+ player.scale.y=P.crouch?.72:1;
+ torso.rotation.x=P.crouch?.35:(sprinting&&mag>.12?.14:0);
+ // camera third person
+ const dist=P.crouch?4.6:5.6;
+ const cx=P.pos.x-Math.sin(P.camYaw)*Math.cos(P.camPitch)*dist;
+ const cz=P.pos.z-Math.cos(P.camYaw)*Math.cos(P.camPitch)*dist;
+ const cy=1.9+Math.sin(P.camPitch)*dist;
+ camera.position.lerp(new THREE.Vector3(cx,cy,cz),Math.min(1,dt*9));
+ camera.lookAt(P.pos.x,1.55,P.pos.z);
+ // torch follows facing
+ const fx=Math.sin(P.yaw),fz=Math.cos(P.yaw);
+ torch.position.set(P.pos.x+fx*.4,1.45,P.pos.z+fz*.4);
+ torch.target.position.set(P.pos.x+fx*16,1.0,P.pos.z+fz*16);
+ glow.position.copy(torch.position);
+ P.battery=Math.max(0,P.battery-dt*.55);
+ torch.intensity=P.battery>0?60*(0.35+0.65*P.battery/100):0;
+ document.getElementById('barFill').style.width=P.battery+'%';
+ // doors animate + interact proximity
+ nearDoor=null;let best=3.2;
+ for(const d of doors){const u=d.pivot.userData;
+  u.angle+=(u.target-u.angle)*Math.min(1,dt*6);
+  d.pivot.rotation.y=d.rotY+u.angle;
+  const dd=Math.hypot(P.pos.x-d.x,P.pos.z-d.z);
+  if(dd<best){best=dd;nearDoor=d;}}
+ interactBtn.style.display=nearDoor?'block':'none';
+ placeEl.textContent=placeName(P.pos.x,P.pos.z);
+ if(mapWrap.style.display==='flex')updateDot();
+ renderer.render(scene,camera);
+}
+if(location.search.includes('demo'))document.getElementById('start').style.display='none';
+tick();
+</script></body></html>

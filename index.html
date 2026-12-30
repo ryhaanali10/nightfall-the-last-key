@@ -316,8 +316,8 @@ Object.keys(defs).forEach(k=>{const el=$("set"+k),val=$("val"+k);
 let toastTimer;
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2600);}
 $("play").onclick=()=>{$("playDiff").textContent=difficulty;$("playModal").classList.add("open");};
-$("continueBtn").onclick=()=>{$("playModal").classList.remove("open");toast("Continue · The House · "+difficulty+" · game building next.");};
-$("newGameBtn").onclick=()=>{$("playModal").classList.remove("open");toast("New Game · The House · "+difficulty+" · game building next.");};
+$("continueBtn").onclick=()=>{$("playModal").classList.remove("open");location.href="game.html";};
+$("newGameBtn").onclick=()=>{$("playModal").classList.remove("open");localStorage.removeItem("nf_save");location.href="game.html";};
 
 // ---- v2 dashboard features ----
 let coins=parseInt(localStorage.getItem("nightfall_coins")||"500");
