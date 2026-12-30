@@ -157,7 +157,7 @@ th{color:#c9a227;letter-spacing:2px}
     <div id="besttime">⏱️ BEST TIME&nbsp; <b id="bestVal">--:--</b></div>
     <button class="lbtn" data-open="story">STORY</button>
     <button class="lbtn" data-open="charModal">CHARACTER</button>
-    <button class="lbtn" data-open="chapters">CHAPTERS</button>
+    <button class="lbtn" data-open="vault">VAULT</button>
     <button class="lbtn" data-open="shop">STORE</button>
     <button class="lbtn" data-open="board">LEADERBOARD</button>
     <div id="smallrow">
@@ -190,17 +190,17 @@ th{color:#c9a227;letter-spacing:2px}
 
 
 <div class="modal" id="playModal"><div class="panel" style="width:min(420px,92vw);text-align:center">
-  <h2>CHAPTER 1</h2>
-  <p style="margin-bottom:18px">The Dark House · <span id="playDiff">Normal</span></p>
+  <h2>THE HOUSE</h2>
+  <p style="margin-bottom:18px">One house. Five ways out. · <span id="playDiff">Normal</span></p>
   <button class="lbtn" id="continueBtn" style="width:100%;margin-bottom:10px">↻ CONTINUE</button>
   <button class="lbtn" id="newGameBtn" style="width:100%">✦ NEW GAME</button>
   <button class="close">CANCEL</button>
 </div></div>
 <div class="modal" id="story"><div class="panel">
   <h2>THE STORY</h2>
-  <p>You wake up locked inside an old, dark house. The main door has <b>three locks</b>.</p>
-  <p style="margin-top:10px">Somewhere in the house, <b>The Spectral Matriarch</b> is walking. Find the <b>3 keys</b>, solve the puzzles, hide when she comes close — and escape before she finds you.</p>
-  <p style="margin-top:10px">Run and she will hear you. Crouch and she may pass by. Your torch battery will not last forever…</p>
+  <p>You wake up locked inside one huge, dark house. There are no chapters — only <b>one house</b>, and it will not let you leave easily.</p>
+  <p style="margin-top:10px">Basement, hidden rooms, clone doors, a garden, parking, and <b>The Spectral Matriarch</b> walking somewhere inside.</p>
+  <p style="margin-top:10px">There are <b>five ways to escape</b> — every one of them is hard. How you escape decides your ending.</p>
   <button class="close">CLOSE</button>
 </div></div>
 
@@ -213,7 +213,9 @@ th{color:#c9a227;letter-spacing:2px}
     <li><b>CROUCH</b> — move slow and silent</li>
     <li><b>INTERACT</b> — appears near keys, doors and cupboards</li>
     <li>Hide inside cupboards when she is near</li>
-    <li>Find 3 keys, open the main door, escape</li>
+    <li><b>5 escape routes:</b> Main Door (3 keys) · Basement Tunnel to the River · Garden Gate · Parking Car · Roof Rope</li>
+    <li>Every route needs its own puzzles and items</li>
+    <li>Beware clone doors and clone rooms — same door, wrong place</li>
   </ul>
   <p style="margin-top:12px">🎧 Headphones recommended. She is closer than you think.</p>
   <button class="close">CLOSE</button>
@@ -250,18 +252,14 @@ th{color:#c9a227;letter-spacing:2px}
   <button class="close" id="saveProfile">SAVE</button>
 </div></div>
 
-<div class="modal" id="chapters"><div class="panel">
-  <h2>CHAPTERS</h2>
-  <div class="grid">
-    <div class="tile"><div class="big">🏚️</div><h3>CHAPTER 1</h3><p>The Dark House</p><button class="chapPlay">PLAY</button></div>
-    <div class="tile"><div class="big">🔒</div><h3>CHAPTER 2</h3><p>The Locked Room</p><button disabled>LOCKED</button></div>
-    <div class="tile"><div class="big">🔒</div><h3>CHAPTER 3</h3><p>The Basement</p><button disabled>LOCKED</button></div>
-    <div class="tile"><div class="big">🔒</div><h3>CHAPTER 4</h3><p>Her Room</p><button disabled>LOCKED</button></div>
-    <div class="tile"><div class="big">🔒</div><h3>CHAPTER 5</h3><p>The Last Key</p><button disabled>LOCKED</button></div>
-  </div>
+
+
+<div class="modal" id="vault"><div class="panel">
+  <h2>🔐 VAULT</h2>
+  <p style="text-align:center;margin-bottom:14px;color:#a99f86">Everything you buy from the Store is kept safe here.</p>
+  <div class="grid" id="vaultGrid"></div>
   <button class="close">CLOSE</button>
 </div></div>
-
 <div class="modal" id="shop"><div class="panel">
   <h2>SHOP</h2>
   <p style="text-align:center;margin-bottom:14px">Your coins: 🪙 <b class="coinBal">500</b></p>
@@ -318,8 +316,8 @@ Object.keys(defs).forEach(k=>{const el=$("set"+k),val=$("val"+k);
 let toastTimer;
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2600);}
 $("play").onclick=()=>{$("playDiff").textContent=difficulty;$("playModal").classList.add("open");};
-$("continueBtn").onclick=()=>{$("playModal").classList.remove("open");toast("Continue · Chapter 1 · "+difficulty+" · game building next.");};
-$("newGameBtn").onclick=()=>{$("playModal").classList.remove("open");toast("New Game · Chapter 1 · "+difficulty+" · game building next.");};
+$("continueBtn").onclick=()=>{$("playModal").classList.remove("open");toast("Continue · The House · "+difficulty+" · game building next.");};
+$("newGameBtn").onclick=()=>{$("playModal").classList.remove("open");toast("New Game · The House · "+difficulty+" · game building next.");};
 
 // ---- v2 dashboard features ----
 let coins=parseInt(localStorage.getItem("nightfall_coins")||"500");
@@ -340,7 +338,6 @@ function setDiff(d){difficulty=d;localStorage.setItem("nightfall_diff",d);
 setDiff(difficulty);
 document.querySelectorAll(".diff[data-diff]").forEach(b=>b.onclick=()=>{setDiff(b.dataset.diff);toast("Difficulty: "+b.dataset.diff);});
 // continue + chapters
-document.querySelectorAll(".chapPlay").forEach(b=>b.onclick=()=>toast("Chapter 1 · "+difficulty+" · game building next."));
 // sound quick toggle
 let soundOn=localStorage.getItem("nightfall_soundOn")!=="0";
 function showSound(){$("soundBtn").textContent=soundOn?"🔊":"🔇";}
@@ -375,7 +372,14 @@ function renderShop(){$("shopGrid").innerHTML=items.map(it=>{
   if(coins<it.price){toast("Not enough coins. Play missions and daily reward!");return;}
   setCoins(coins-it.price);owned.push(it.id);
   localStorage.setItem("nightfall_owned",JSON.stringify(owned));
-  renderShop();toast(it.name+" unlocked!");});}
+  renderShop();
+function renderVault(){const mine=items.filter(it=>owned.includes(it.id));
+ $("vaultGrid").innerHTML=(mine.length?mine.map(it=>
+  `<div class="tile"><div class="big">${it.icon}</div><h3>${it.name}</h3><p>${it.desc}</p><button disabled>IN VAULT ✓</button></div>`).join("")
+  :'<div class="tile"><div class="big">🔐</div><h3>VAULT EMPTY</h3><p>Buy something from the Store first</p></div>')
+  +'<div class="tile"><div class="big">➕</div><h3>EMPTY SLOT</h3><p>For future items</p></div>'.repeat(2);}
+renderVault();
+const _rs=renderShop;renderShop=function(){_rs();renderVault();};toast(it.name+" unlocked!");});}
 renderShop();
 // missions claim
 document.querySelectorAll(".claim").forEach(b=>{
