@@ -45,7 +45,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:Geo
 import * as THREE from 'three';
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x060a14);
@@ -58,7 +58,7 @@ addEventListener('resize',resize);resize();
 function tex(draw,size=256,rx=1,ry=1){
  const cv=document.createElement('canvas');cv.width=cv.height=size;draw(cv.getContext('2d'),size);
  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
- t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
+ t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=2;return t;}
 function noise(g,s,n,cols,aMax=0.25){for(let i=0;i<n;i++){g.globalAlpha=Math.random()*aMax;g.fillStyle=cols[i%cols.length];
  g.fillRect(Math.random()*s,Math.random()*s,2+Math.random()*22,2+Math.random()*22);}g.globalAlpha=1;}
 const plasterTex=tex((g,s)=>{g.fillStyle='#8a7a63';g.fillRect(0,0,s,s);noise(g,s,900,['#6e5f4b','#9c8a6e','#57493a','#a89478']);
@@ -110,7 +110,7 @@ function cyl(rt,rb,h,mat,x,y,z,seg=14,collide=false){
 // ---------- lights ----------
 scene.add(new THREE.HemisphereLight(0x44557a,0x1c1610,0.95));
 const moon=new THREE.DirectionalLight(0xaec6e8,1.6);moon.position.set(-40,60,-30);
-moon.castShadow=true;moon.shadow.mapSize.set(2048,2048);
+moon.castShadow=true;moon.shadow.mapSize.set(1024,1024);
 moon.shadow.camera.left=-75;moon.shadow.camera.right=75;moon.shadow.camera.top=75;moon.shadow.camera.bottom=-75;
 scene.add(moon);
 const moonBall=new THREE.Mesh(new THREE.SphereGeometry(3.2,20,20),
@@ -152,7 +152,7 @@ wallRun(-78,58,-6,58);wallRun(6,58,78,58);wallRun(-78,-58,-78,58);wallRun(78,-58
 for(const sx of[-1,1]){box(1.5,5.2,1.5,M.plaster,sx*6,2.6,58,scene,true);
  cyl(.05,.85,1.3,M.roof,sx*6,5.85,58,4);
  const lamp=new THREE.Mesh(new THREE.SphereGeometry(.3,12,12),M.winLit);lamp.position.set(sx*6,4.6,57.1);scene.add(lamp);
- const pl=new THREE.PointLight(0xffb64d,14,15,1.8);pl.position.set(sx*6,4.6,56.6);scene.add(pl);}
+ }
 for(let i=0;i<17;i++)cyl(.045,.045,3.9,M.iron,-5.2+i*.65,2.15,58,6);
 box(11,.16,.12,M.iron,0,4.05,58);box(11,.16,.12,M.iron,0,.5,58);
 colliders.push({x1:-6,x2:6,z1:57.6,z2:58.4});
@@ -259,7 +259,7 @@ for(let i=0;i<11;i++)box(2.6,.32,.95,M.stone,19.5,.16+i*.42,16.5-i*.95);
 for(const [x,z] of[[-cw,0],[cw,0],[0,cd],[0,-cd]]){
  const s=new THREE.Mesh(new THREE.SphereGeometry(.22,10,10),M.winLit);
  s.position.set(x,3.4,z);scene.add(s);
- const pl=new THREE.PointLight(0xffa64d,10,17,1.9);pl.position.set(x,3.4,z);scene.add(pl);}
+ }
 
 // ---------- hospital & school shells (structure only) ----------
 function wing(cx,cz,w,d,litIdx){
@@ -340,7 +340,7 @@ box(.2,.1,.34,M.white,-.15,.05,.05,legL);box(.2,.1,.34,M.white,.15,.05,.05,legR)
 const torchBody=cyl(.045,.055,.24,M.iron,0,0,0,10);scene.remove(torchBody);
 torchBody.rotation.x=Math.PI/2.4;torchBody.position.set(0,-.66,.1);armR.add(torchBody);
 const torch=new THREE.SpotLight(0xffd9a0,60,42,.62,.45,1.6);
-torch.castShadow=true;torch.shadow.mapSize.set(1024,1024);scene.add(torch,torch.target);
+torch.castShadow=false;scene.add(torch,torch.target);
 const glow=new THREE.PointLight(0xffc98a,5,7,1.8);scene.add(glow);
 
 const P={pos:new THREE.Vector3(0,0,5),yaw:Math.PI,camYaw:Math.PI,camPitch:.32,
@@ -417,6 +417,7 @@ function collide(p){
    if(m===dl)p.x=c.x1-.42;else if(m===dr)p.x=c.x2+.42;
    else if(m===dt)p.z=c.z1-.42;else p.z=c.z2+.42;}}}
 const clock=new THREE.Clock();
+let fpsFrames=0,fpsTime=0,qualityStep=0;
 function tick(){
  requestAnimationFrame(tick);
  const dt=Math.min(clock.getDelta(),.05);
@@ -469,6 +470,11 @@ camera.position.set(P.pos.x,3.6,P.pos.z+5.4);camera.lookAt(P.pos.x,1.55,P.pos.z)
  interactBtn.style.display=nearDoor?'block':'none';
  placeEl.textContent=placeName(P.pos.x,P.pos.z);
  if(mapWrap.style.display==='flex')updateDot();
+ fpsFrames++;fpsTime+=dt;
+ if(fpsTime>2.5){const fps=fpsFrames/fpsTime;fpsFrames=0;fpsTime=0;
+  if(fps<26&&qualityStep===0){qualityStep=1;renderer.setPixelRatio(1);resize();}
+  else if(fps<22&&qualityStep===1){qualityStep=2;renderer.shadowMap.enabled=false;
+   scene.traverse(o=>{if(o.material)o.material.needsUpdate=true;});}}
  renderer.render(scene,camera);
 }
 if(location.search.includes('demo'))document.getElementById('start').style.display='none';
