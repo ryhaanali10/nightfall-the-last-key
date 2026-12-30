@@ -1181,8 +1181,7 @@ const ESCAPES=[
   text:'Do rassi jodkar tum chhat se utre, jhadiyon me gire aur deewar chadhkar bahar nikal gaye.'},
 ];
 let nearEscape=null,nearItem=null;
-const _origInteract=interactBtn.onclick;
-interactBtn.addEventListener('click',()=>{
+document.getElementById('interact').addEventListener('click',()=>{
  if(nearItem&&!nearItem.taken){
   nearItem.taken=true;nearItem.g.visible=false;nearItem.light.visible=false;
   inventory.add(nearItem.id);renderInventory();saveGame();beep(880,.22);
