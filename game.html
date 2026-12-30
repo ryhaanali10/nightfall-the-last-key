@@ -55,7 +55,7 @@ function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWi
 addEventListener('resize',resize);resize();
 
 // ---------- procedural PBR textures ----------
-function tex(draw,size=256,rx=1,ry=1){
+function tex(draw,size=512,rx=1,ry=1){
  const cv=document.createElement('canvas');cv.width=cv.height=size;draw(cv.getContext('2d'),size);
  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=2;return t;}
@@ -581,6 +581,122 @@ function roomLight(x,y,z,c=0xffc98a,i=13){const pl=new THREE.PointLight(c,i,18,1
  box((hw-cw)+1.4,.3,CD,M.roof,(hw+cw)/2,Y+Hh+.15,0);
 })();
 
+// ---------- HOSPITAL + SCHOOL upper floors (total 5 each) ----------
+function wingFloors(cx,kind){
+ const cz=-2,w=34,d=24,fh=4.6;
+ for(let f=1;f<5;f++){
+  const Y=f*fh;
+  box(w,.28,d,M.stone,cx,Y-.14,cz); // floor slab
+  wallX(cz+d/2,cx-w/2,cx+w/2,fh,M.plasterDark,[],Y);
+  wallX(cz-d/2,cx-w/2,cx+w/2,fh,M.plasterDark,[],Y);
+  wallZ(cx-w/2,cz-d/2,cz+d/2,fh,M.plasterDark,[],Y);
+  wallZ(cx+w/2,cz-d/2,cz+d/2,fh,M.plasterDark,[],Y);
+  // windows front
+  for(let i=0;i<6;i++){const wx=cx-w/2+4+i*(w-8)/5;
+   windowPane(wx,cz+d/2,0,(i+f)%5===0);
+   const g=scene.children[scene.children.length-1];g.position.y=Y+2.1;}
+  // corridor + rooms
+  wallX(cz+3,cx-w/2,cx+w/2,fh,M.plasterDark,
+   [[cx-14,cx-12.2],[cx-6,cx-4.2],[cx+2,cx+3.8],[cx+10,cx+11.8]],Y);
+  wallX(cz-3,cx-w/2,cx+w/2,fh,M.plasterDark,
+   [[cx-12,cx-10.2],[cx-4,cx-2.2],[cx+4,cx+5.8],[cx+12,cx+13.8]],Y);
+  for(const dx of[-8,0,8]){wallZ(cx+dx,cz+3,cz+12,fh,M.plasterDark,[],Y);
+   wallZ(cx+dx,cz-12,cz-3,fh,M.plasterDark,[],Y);}
+  // furniture per kind (clone feel)
+  if(kind==='hospital'){
+   for(let i=0;i<3;i++){F.bed(cx-14.5+i*3.4,cz+9.6,0,Y,0x33506b);
+    F.bed(cx+9.5+i*3.4,cz-9.6,Math.PI,Y,0x4a3350);}
+   F.shelf(cx+4,cz+11,Math.PI,Y);F.desk(cx-4,cz-8,0,Y);F.chair(cx-4,cz-9.2,0,Y);
+   F.toilet(cx+14,cz+10.6,0,Y);F.sink(cx+11.5,cz+10.8,0,Y);
+   F.sofa(cx-10,cz+1.8,0,Y);
+  }else{
+   for(const rx of[cx-12.5,cx-4,cx+12.5]){
+    F.board(rx,cz+10.9,Math.PI,Y);
+    for(let r=0;r<2;r++)for(let cI=0;cI<3;cI++){
+     F.desk(rx-2.4+cI*2.4,cz+8.6-r*2.1,0,Y);
+     F.chair(rx-2.4+cI*2.4,cz+7.85-r*2.1,Math.PI,Y);}}
+   F.shelf(cx+11,cz-11,0,Y);F.shelf(cx+13.2,cz-11,0,Y);
+   F.toilet(cx-14,cz-10.8,0,Y);F.sink(cx-11.5,cz-10.8,0,Y);
+  }
+  roomLight(cx-8,Y+3.9,cz+7,kind==='hospital'?0xbfe0ff:0xffe2b0,10);
+  roomLight(cx+9,Y+3.9,cz-7,0xffc98a,10);
+  // stairs visual at inner end (flight from this floor up, except top)
+  const sx=cx<0?cx+14.5:cx-14.5;
+  if(f<5)for(let i=0;i<12;i++)
+   box(3.4,.3,1.0,M.stone,sx,Y- fh+.15+i*(fh/12),2.5-i*1.0);
+ }
+ // roof above 5th floor
+ box(w+1,.35,d+1,M.roof,cx,5*fh+.18,cz);
+ box(w+1,.8,.35,M.plasterDark,cx,5*fh+.7,cz+d/2+.3);
+ box(w+1,.8,.35,M.plasterDark,cx,5*fh+.7,cz-d/2-.3);
+ // ground-to-first stairs
+ const sx0=cx<0?cx+14.5:cx-14.5;
+ for(let i=0;i<12;i++)box(3.4,.3,1.0,M.stone,sx0,.15+i*(fh/12),2.5-i*1.0);
+}
+wingFloors(-52,'hospital');
+wingFloors(52,'school');
+
+// ---------- HIDDEN BASEMENT ----------
+window.__basementOpen=false;
+(function(){
+ const Y=-4.2;
+ // basement floor + ceiling under haveli and tunnels
+ box(52,.3,30,M.stone,0,Y-.15,0);
+ box(52,.3,30,M.brick,0,Y+3.6,0);
+ // outer walls
+ wallX(15,-26,26,3.6,M.brick,[],Y);wallX(-15,-26,26,3.6,M.brick,[[-2,2,3.0]],Y);
+ wallZ(-26,-15,15,3.6,M.brick,[[ -2.2,2.2,3.0]],Y);
+ wallZ(26,-15,15,3.6,M.brick,[[-2.2,2.2,3.0]],Y);
+ // inner partitions: cellar, boiler, jail cell, store
+ wallX(4,-26,10,3.6,M.brick,[[-16,-14.2],[2,3.8]],Y);
+ wallX(-5,-10,26,3.6,M.brick,[[-4,-2.2],[14,15.8]],Y);
+ wallZ(-8,4,15,3.6,M.brick,[[8,9.8]],Y);
+ wallZ(10,-15,-5,3.6,M.brick,[[-11,-9.2]],Y);
+ // pillars
+ for(const x of[-18,-6,6,18])for(const z of[-9,0,9])
+  cyl(.42,.5,3.6,M.brick,x,Y+1.8,z,10,true);
+ // boiler + pipes
+ cyl(1.5,1.5,3.0,M.iron,19,Y+1.5,-10,16,true);
+ cyl(.22,.22,7,M.iron,19,Y+3.1,-6,10).rotation.x=Math.PI/2;
+ const fire=new THREE.PointLight(0xff7a2e,16,16,1.7);
+ fire.position.set(19,Y+1.2,-7.5);scene.add(fire);
+ // jail cell bars
+ for(let i=0;i<9;i++)cyl(.04,.04,3.0,M.iron,-20+i*.55,Y+1.5,10.5,6);
+ box(5,.14,.12,M.iron,-17.8,Y+3.0,10.5);
+ // crates + barrels
+ for(const [x,z] of[[-20,-11],[-18.6,-11.2],[-19.3,-9.6],[14,11],[15.4,11.3],[22,6]])
+  box(1.15,1.15,1.15,M.wood,x,Y+.58,z);
+ for(const [x,z] of[[8,12],[-3,-12],[23,-3]])cyl(.44,.44,1.1,M.iron,x,Y+.55,z,14,true);
+ F.shelf(-24,4,Math.PI/2,Y,false);F.shelf(24,-12,-Math.PI/2,Y,false);
+ roomLight(-14,Y+3.1,0,0xffb64d,12);roomLight(10,Y+3.1,8,0xffb64d,11);
+ roomLight(0,Y+3.1,-11,0x9fc4ff,10);
+ // tunnels to hospital (west) and school (east)
+ for(const dir of[-1,1]){
+  box(30,.3,5.4,M.stone,dir*40,Y-.15,0);
+  box(30,.3,5.4,M.brick,dir*40,Y+3.6,0);
+  wallX(2.7,dir<0?-55:-25,dir<0?25:55,3.6,M.brick,[],Y);
+  wallX(-2.7,dir<0?-55:-25,dir<0?25:55,3.6,M.brick,[],Y);
+  // tunnel end room under wing
+  box(16,.3,14,M.stone,dir*52,Y-.15,0);
+  box(16,.3,14,M.brick,dir*52,Y+3.6,0);
+  for(const [x,z] of[[dir*48,-4],[dir*55,4],[dir*52,0]])
+   box(1.15,1.15,1.15,M.wood,x,Y+.58,z);
+  roomLight(dir*52,Y+3.1,0,0xffb64d,11);
+ }
+ // river tunnel (north)
+ box(5.4,.3,34,M.stone,0,Y-.15,-32);
+ box(5.4,.3,34,M.brick,0,Y+3.6,-32);
+ wallZ(-2.7,-49,-15,3.6,M.brick,[],Y);wallZ(2.7,-49,-15,3.6,M.brick,[],Y);
+ const water=new THREE.Mesh(new THREE.PlaneGeometry(4.6,32),
+  new THREE.MeshStandardMaterial({color:0x14304a,roughness:.15,metalness:.3}));
+ water.rotation.x=-Math.PI/2;water.position.set(0,Y+.06,-32);scene.add(water);
+ roomLight(0,Y+3.1,-30,0x9fc4ff,10);
+ // hidden entrance stairs behind library shelf (ground NW)
+ for(let i=0;i<10;i++)box(2.6,.3,.85,M.stone,-11.5,-.2-i*.42,-12.2-i*.72);
+})();
+// hidden door = library shelf, interact opens it (puzzle entry)
+const hiddenShelf={x:-12,z:-16.4};
+
 // ---------- player character (stylized, boy/girl) ----------
 const isGirl=localStorage.getItem('nf_char')==='girl';
 const skin=new THREE.MeshStandardMaterial({color:0xb98a68,roughness:.75});
@@ -643,6 +759,10 @@ addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let nearDoor=null;
 interactBtn.addEventListener('click',()=>{
+ if(Math.hypot(P.pos.x-hiddenShelf.x,P.pos.z-hiddenShelf.z)<3.2&&P.y<2){
+  window.__basementOpen=!window.__basementOpen;
+  showMsg(window.__basementOpen?'Almari ke peeche chhupa raasta khula — neeche basement hai!':'Chhupa raasta band');
+  return;}
  if(Math.hypot(P.pos.x,P.pos.z-hd)<3.4&&!nearDoor){
   const md=window.__mainDoor;md.open=!md.open;
   mainCollider.x1=md.open?999:-1.7;mainCollider.x2=md.open?1000:1.7;
@@ -687,6 +807,23 @@ function collide(p,py=0){
    if(m===dl)p.x=c.x1-.42;else if(m===dr)p.x=c.x2+.42;
    else if(m===dt)p.z=c.z1-.42;else p.z=c.z2+.42;}}}
 const clock=new THREE.Clock();
+const cullMeshes=[],cullLights=[];let cullTimer=0;
+scene.traverse(o=>{
+ if(o.isPointLight)cullLights.push(o);
+ else if(o.isMesh&&o.geometry&&o.geometry.parameters&&
+   Math.max(o.geometry.parameters.width||0,o.geometry.parameters.depth||0)<30)
+  cullMeshes.push(o);});
+function runCull(){
+ const px=P.pos.x,py=P.y,pz=P.pos.z;
+ for(const m of cullMeshes){
+  let x=m.position.x,y=m.position.y,z=m.position.z;
+  if(m.parent&&m.parent!==scene){x+=m.parent.position.x;y+=m.parent.position.y;z+=m.parent.position.z;}
+  const d=Math.hypot(x-px,z-pz)+Math.abs(y-py)*1.6;
+  m.visible=d<58;
+ }
+ const sorted=cullLights.map(l=>({l,d:Math.hypot(l.position.x-px,l.position.y-py-1.5,l.position.z-pz)})).sort((a,b)=>a.d-b.d);
+ sorted.forEach((e,i)=>e.l.visible=i<7&&e.d<42);
+}
 let fpsFrames=0,fpsTime=0,qualityStep=0;
 function tick(){
  requestAnimationFrame(tick);
@@ -721,7 +858,27 @@ function tick(){
   if(P.pos.x<-17.5&&P.pos.x>-21.5&&P.pos.z>-17.5&&P.pos.z<-6&&P.y<9.3)
    targetY=5.55+Math.max(0,Math.min(3.9,(P.pos.z+17.5)/11.5*3.9));
  }
- if(!inHaveli)targetY=0;
+ // hospital / school floors (5 each, floor height 4.6)
+ for(const cx of[-52,52]){
+  if(Math.abs(P.pos.x-cx)<17&&Math.abs(P.pos.z+2)<12){
+   const fl=Math.max(0,Math.min(4,Math.round(P.y/4.6)));
+   targetY=fl*4.6;
+   const sx=cx<0?cx+14.5:cx-14.5; // stair at inner end
+   if(Math.abs(P.pos.x-sx)<2.2&&P.pos.z>-9&&P.pos.z<3){
+    const t=(3-P.pos.z)/12; // 0 bottom .. 1 top of one flight
+    const base=Math.floor(P.y/4.6)*4.6;
+    targetY=Math.max(0,Math.min(18.4,base+t*4.6));
+    if(P.y>17&&t>.9)targetY=18.4;
+   }
+  }
+ }
+ // hidden basement
+ if(P.y<-1||(window.__basementOpen&&P.pos.x>-14&&P.pos.x<-9&&P.pos.z>-19&&P.pos.z<-11)){
+  targetY=-4.2;
+  if(P.pos.x>-14&&P.pos.x<-9&&P.pos.z>-19&&P.pos.z<-11&&P.y>-4)
+   targetY=-4.2+Math.max(0,Math.min(4.2,(P.pos.z+19)/8*4.2));
+ }
+ if(!inHaveli&&targetY===0&&P.y<2)targetY=0;
  P.y+=(targetY-P.y)*Math.min(1,dt*7);
  player.position.set(P.pos.x,P.y,P.pos.z);player.rotation.y=P.yaw;
 player.rotation.y=P.yaw;
@@ -758,12 +915,13 @@ player.rotation.y=P.yaw;
   d.pivot.rotation.y=d.rotY+u.angle;
   const dd=Math.hypot(P.pos.x-d.x,P.pos.z-d.z);
   if(dd<best){best=dd;nearDoor=d;}}
- interactBtn.style.display=(nearDoor||Math.hypot(P.pos.x,P.pos.z-hd)<3.4)?'block':'none';
+ interactBtn.style.display=(nearDoor||Math.hypot(P.pos.x,P.pos.z-hd)<3.4||Math.hypot(P.pos.x-hiddenShelf.x,P.pos.z-hiddenShelf.z)<3.2)?'block':'none';
  const mdA=window.__mainDoor.open?1.9:0;
  mainPivotL.rotation.y+=(mdA-mainPivotL.rotation.y)*Math.min(1,dt*5);
  mainPivotR.rotation.y+=(-mdA-mainPivotR.rotation.y)*Math.min(1,dt*5);
  placeEl.textContent=placeName(P.pos.x,P.pos.z);
  if(mapWrap.style.display==='flex')updateDot();
+ cullTimer+=dt;if(cullTimer>.6){cullTimer=0;runCull();}
  fpsFrames++;fpsTime+=dt;
  if(fpsTime>2.5){const fps=fpsFrames/fpsTime;fpsFrames=0;fpsTime=0;
   if(fps<26&&qualityStep===0){qualityStep=1;renderer.setPixelRatio(1);resize();}
