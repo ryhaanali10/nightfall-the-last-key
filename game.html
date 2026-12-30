@@ -886,6 +886,68 @@ const hiddenShelf={x:-12,z:-16.4};
  const ramp=box(4.5,.25,7,M.stone,-52,.45,14.5);ramp.rotation.x=.13;
 })();
 
+// ---------- MAGIC ROOM + FLOODED TUNNEL per reference ----------
+(function(){
+ const Y=5.55; // first floor magic room (north centre, z -14.5)
+ // altar table in centre of candle ring
+ box(2.6,.95,1.25,M.stone,0,Y+.48,-14.5,scene,true);
+ box(2.85,.14,1.45,M.white,0,Y+1.02,-14.5);
+ // key on altar (visual, item later)
+ const keyRing=new THREE.Mesh(new THREE.TorusGeometry(.17,.045,8,18),M.brass);
+ keyRing.rotation.x=Math.PI/2;keyRing.position.set(.4,Y+1.16,-14.5);scene.add(keyRing);
+ box(.07,.05,.48,M.brass,.4,Y+1.16,-14.15);
+ // many candles: ring + clusters
+ function candle(x,y,z,s=1){
+  cyl(.055*s,.07*s,.34*s,M.white,x,y+.17*s,z,8);
+  const fl=new THREE.Mesh(new THREE.SphereGeometry(.055*s,8,8),M.winLit);
+  fl.position.set(x,y+.42*s,z);scene.add(fl);}
+ for(let i=0;i<22;i++){const a=i/22*Math.PI*2;
+  candle(Math.cos(a)*2.35,Y,-14.5+Math.sin(a)*2.35,.9+((i*7)%3)*.25);}
+ for(const [x,z] of[[-3.6,-11.8],[3.6,-11.8],[-3.6,-17.2],[3.6,-17.2],[-1.4,-17.4],[1.4,-17.4]])
+  for(let i=0;i<4;i++)candle(x+(i%2)*.34-.17,Y,z+Math.floor(i/2)*.34-.17,1.15);
+ for(const dx of[-.9,-.45,.95])candle(dx,Y+1.09,-14.85,1.0);
+ roomLight(0,Y+2.2,-14.5,0xffb64d,16);
+ // arch pillars + lattice window north wall
+ for(const x of[-4.2,4.2]){cyl(.34,.42,3.7,M.plaster,x,Y+1.85,-12.2,12,true);
+  const arch=new THREE.Mesh(new THREE.TorusGeometry(1.7,.2,8,18,Math.PI),M.plaster);
+  arch.position.set(x,Y+3.55,-12.2);scene.add(arch);}
+ const lattice=box(2.2,2.6,.1,new THREE.MeshStandardMaterial({color:0x9fc4d8,
+  emissive:0x4a6b85,emissiveIntensity:.7,roughness:.3}),-6.5,Y+1.9,-17.85);
+ lattice.castShadow=false;
+ for(let i=0;i<5;i++)box(.07,2.6,.06,M.iron,-7.35+i*.43,Y+1.9,-17.78);
+ for(let i=0;i<6;i++)box(2.2,.07,.06,M.iron,-6.5,Y+.85+i*.43,-17.78);
+ // dark alcove east with ghost silhouette statue (structure)
+ box(2.6,3.4,.3,M.woodDark,7.8,Y+1.7,-17.7);
+ const statue=new THREE.Group();statue.position.set(7.8,Y,-16.9);scene.add(statue);
+ const gown=new THREE.Mesh(new THREE.CylinderGeometry(.32,.72,1.95,12),
+  new THREE.MeshStandardMaterial({color:0x8f8a7c,roughness:1}));
+ gown.position.y=.98;statue.add(gown);
+ const sHead=new THREE.Mesh(new THREE.SphereGeometry(.22,14,12),
+  new THREE.MeshStandardMaterial({color:0xb8ac98,roughness:.95}));
+ sHead.position.y=2.18;sHead.rotation.z=.35;statue.add(sHead);
+ const sHair=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,1.05,10),
+  new THREE.MeshStandardMaterial({color:0x0a0908,roughness:1}));
+ sHair.position.set(0,1.86,.05);statue.add(sHair);
+
+ // FLOODED TUNNEL: arch ribs + iron gate at river end + water shine
+ const BY=-4.2;
+ for(let i=0;i<7;i++){const z=-19-i*4.6;
+  const arch=new THREE.Mesh(new THREE.TorusGeometry(2.55,.3,8,20,Math.PI),M.brick);
+  arch.position.set(0,BY+.4,z);arch.castShadow=true;scene.add(arch);
+  cyl(.3,.38,3.4,M.brick,-2.55,BY+1.7,z,10,true);
+  cyl(.3,.38,3.4,M.brick,2.55,BY+1.7,z,10,true);}
+ // iron gate bars at tunnel end
+ for(let i=0;i<11;i++)cyl(.045,.045,3.3,M.iron,-2.2+i*.44,BY+1.65,-48.2,6);
+ box(5.0,.16,.12,M.iron,0,BY+3.25,-48.2);box(5.0,.16,.12,M.iron,0,BY+.5,-48.2);
+ colliders.push({x1:-2.6,x2:2.6,z1:-48.5,z2:-47.9,y1:BY,y2:BY+3.4});
+ const moonGlow=new THREE.PointLight(0x9fc4ff,15,20,1.7);
+ moonGlow.position.set(0,BY+2.4,-50);scene.add(moonGlow);
+ // wall niches with diyas along tunnel
+ for(let i=0;i<4;i++){const z=-22-i*7;
+  box(.5,.8,.18,M.stone,-2.62,BY+1.9,z);box(.5,.8,.18,M.stone,2.62,BY+1.9,z);
+  candle(-2.55,BY+1.55,z,.8);candle(2.55,BY+1.55,z,.8);}
+})();
+
 // ---------- player character (stylized, boy/girl) ----------
 const isGirl=localStorage.getItem('nf_char')==='girl';
 const skin=new THREE.MeshStandardMaterial({color:0xb98a68,roughness:.75});
