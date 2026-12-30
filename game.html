@@ -948,6 +948,84 @@ const hiddenShelf={x:-12,z:-16.4};
   candle(-2.55,BY+1.55,z,.8);candle(2.55,BY+1.55,z,.8);}
 })();
 
+// ---------- COURT/WELL, ELECTRIC GATE, CLONE CLASS, HIDDEN MEDICINE ----------
+(function(){
+ // basketball on court + football goal
+ const ball=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),
+  new THREE.MeshStandardMaterial({color:0xb85c2e,roughness:.75}));
+ ball.position.set(46,.34,44);ball.castShadow=true;scene.add(ball);
+ for(const sx of[-1,1])cyl(.06,.06,2.4,M.iron,60,1.2,42+sx*2.2,8,true);
+ cyl(.06,.06,4.4,M.iron,60,2.4,42,8).rotation.x=Math.PI/2;
+ const net=box(.06,2.3,4.4,new THREE.MeshStandardMaterial({color:0xcfd4d8,
+  transparent:true,opacity:.28,roughness:1}),60.9,1.2,42);net.castShadow=false;
+ // well pulley frame + rope + bucket (garden well at -52,40)
+ for(const sx of[-1,1])box(.16,2.9,.16,M.woodDark,-52+sx*1.55,1.45,40);
+ box(3.4,.16,.16,M.woodDark,-52,2.88,40);
+ cyl(.24,.24,.5,M.wood,-52,2.62,40,12).rotation.z=Math.PI/2;
+ cyl(.025,.025,1.7,M.woodDark,-52,1.75,40,6);
+ cyl(.3,.24,.45,M.iron,-52,.85,40,12);
+ // electric gate: wires with blue sparks + fuse box on guard hut
+ const wireM=new THREE.MeshStandardMaterial({color:0x111418,roughness:.6,metalness:.6});
+ const sparkM=new THREE.MeshStandardMaterial({color:0xbfe4ff,emissive:0x4db8ff,emissiveIntensity:2.2});
+ for(let r=0;r<3;r++){const y=1.5+r*1.15;
+  const wire=cyl(.03,.03,11.4,wireM,0,y,57.55,6);wire.rotation.z=Math.PI/2;
+  for(let i=0;i<5;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(.09,8,8),sparkM);
+   s.position.set(-4.4+i*2.2+((r*3)%2)*.7,y+(i%2?.16:-.16),57.5);scene.add(s);}}
+ const gateGlow=new THREE.PointLight(0x6fc4ff,14,18,1.7);
+ gateGlow.position.set(0,2.6,55.8);scene.add(gateGlow);
+ box(.95,1.25,.3,M.iron,21.25,1.7,37.5);
+ box(.7,.9,.08,new THREE.MeshStandardMaterial({color:0x2a2e33,emissive:0xffb64d,emissiveIntensity:.35}),
+  21.42,1.7,37.5);
+ const danger=box(.8,.55,.06,new THREE.MeshStandardMaterial({color:0xa8232a,roughness:.8}),
+  21.25,2.85,37.5);danger.castShadow=false;
+ // old rusty car bonnet open near gate
+ const rust=new THREE.MeshStandardMaterial({color:0x7a4a34,roughness:.72,metalness:.35});
+ const oldCar=new THREE.Group();oldCar.position.set(-13,0,50);oldCar.rotation.y=.5;scene.add(oldCar);
+ box(1.9,.66,4.5,rust,0,.66,0,oldCar);box(1.72,.62,2.2,rust,0,1.26,-.25,oldCar);
+ box(1.55,.52,.08,M.glass,0,1.28,.88,oldCar);
+ const bonnet=box(1.75,.09,1.35,rust,0,1.28,1.85,oldCar);bonnet.rotation.x=-.62;
+ box(1.35,.5,1.0,M.iron,0,.78,1.75,oldCar); // engine
+ for(const sx of[-1,1]){const hl=cyl(.17,.17,.12,M.winLit,sx*.62,.78,2.28,12);
+  scene.remove(hl);hl.rotation.x=Math.PI/2;oldCar.add(hl);}
+ for(const sx of[-1,1])for(const sz of[-1,1]){
+  const w=cyl(.38,.38,.28,M.iron,0,0,0,14);scene.remove(w);
+  w.rotation.z=Math.PI/2;w.position.set(sx*.9,.38,sz*1.5);oldCar.add(w);}
+ colliders.push({x1:-14.4,x2:-11.6,z1:47.8,z2:52.2});
+ // clone classrooms: ceiling fans + wall clocks + scattered papers (ground school)
+ function fanClock(x,y,z){
+  cyl(.05,.05,.7,M.iron,x,y+3.9,z,8);
+  for(let i=0;i<3;i++){const blade=box(1.55,.05,.34,M.woodDark,x,y+3.55,z);
+   blade.rotation.y=i*Math.PI*2/3;
+   blade.position.x=x+Math.cos(i*Math.PI*2/3)*.62;
+   blade.position.z=z-Math.sin(i*Math.PI*2/3)*.62;}
+  const clock=cyl(.34,.34,.09,M.white,x,y+3.0,z+3.9,20);
+  clock.rotation.x=Math.PI/2;
+  box(.05,.26,.04,M.iron,x,y+3.08,z+3.83);
+  const hand=box(.04,.2,.04,M.iron,x+.07,y+2.98,z+3.83);hand.rotation.z=-.8;}
+ fanClock(39.5,0,5.5);fanClock(48,0,5.5);fanClock(39.5,0,-9.5);fanClock(56,0,-9.5);
+ for(let i=0;i<16;i++){const p=box(.42,.015,.58,M.white,
+  37+((i*37)%26),.06,-11+((i*23)%19));p.rotation.y=i*1.3;p.castShadow=false;}
+ // hidden medicine room: broken brick arch + bottle shelves (hospital ground)
+ const hx=-44,hz=10.6;
+ const arch=new THREE.Mesh(new THREE.TorusGeometry(1.55,.42,8,20,Math.PI),M.brick);
+ arch.position.set(hx,2.15,hz);scene.add(arch);
+ box(.85,2.2,.7,M.brick,hx-1.75,1.1,hz,scene,true);
+ box(.85,2.2,.7,M.brick,hx+1.75,1.1,hz,scene,true);
+ for(let s=0;s<3;s++){box(2.7,.09,.55,M.wood,hx,.75+s*.78,hz+.55);
+  for(let i=0;i<7;i++){const b=cyl(.09,.11,.36,
+   new THREE.MeshStandardMaterial({color:[0x7a4a2e,0x2e6b4a,0x8a2e3a,0xd8d2c2][(i+s)%4],roughness:.35}),
+   hx-1.05+i*.35,.98+s*.78,hz+.55,10);b.castShadow=false;}}
+ F.table(hx,8.6,2.0,.9);
+ const medBox=box(.62,.42,.45,M.white,hx+.7,.98,8.6);
+ box(.34,.12,.06,new THREE.MeshStandardMaterial({color:0xa8232a}),hx+.7,1.02,8.35);
+ box(.12,.34,.06,new THREE.MeshStandardMaterial({color:0xa8232a}),hx+.7,1.02,8.35);
+ // rusty medicine cabinet beside arch
+ box(1.35,2.3,.62,new THREE.MeshStandardMaterial({color:0x9db3a8,roughness:.65,metalness:.45}),
+  hx-3.6,1.15,hz,scene,true);
+ box(.06,.5,.08,M.brass,hx-3.25,1.15,hz-.36);
+ roomLight(hx,3.4,8.6,0xffd9a0,10);
+})();
+
 // ---------- player character (stylized, boy/girl) ----------
 const isGirl=localStorage.getItem('nf_char')==='girl';
 const skin=new THREE.MeshStandardMaterial({color:0xb98a68,roughness:.75});
