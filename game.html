@@ -234,7 +234,7 @@ box((hw-cw)+1,.3,CD,M.roof,-(hw+cw)/2,H2+3.75,0);
 box((hw-cw)+1,.3,CD,M.roof,(hw+cw)/2,H2+3.75,0);
 // entrance steps + pillars + main door (locked, 3 locks visual)
 for(let i=0;i<3;i++)box(7-i*1.1,.22,1.1,M.stone,0,.11+i*.22,hd+1.7-i*.75);
-for(const sx of[-1,1]){cyl(.42,.5,4.6,M.plaster,sx*3.1,2.3,hd+1.15,12,true);
+for(const sx of[-1,1]){cyl(.42,.5,4.6,M.plaster,sx*3.4,2.3,hd+1.15,12);
  box(1.15,.4,1.15,M.stone,sx*3.1,4.8,hd+1.15);}
 box(8.2,.5,2.6,M.roof,0,5.25,hd+1.1);
 const mainPivotL=new THREE.Group();mainPivotL.position.set(-1.7,0,hd);scene.add(mainPivotL);
@@ -1057,6 +1057,216 @@ const P={pos:new THREE.Vector3(0,0,30),yaw:Math.PI,camYaw:Math.PI,camPitch:.24,
 player.position.copy(P.pos);player.rotation.y=P.yaw;
 camera.position.set(P.pos.x,3.4,P.pos.z+5.2);camera.lookAt(P.pos.x,1.55,P.pos.z);
 
+// ---------- GDD: ghost AI, items, puzzles, escapes, systems ----------
+const hud2=document.createElement('div');
+hud2.innerHTML=`
+<div class="hud" id="meters" style="top:52px;left:12px;font-size:11px;background:rgba(0,0,0,.5);border:1px solid #6b5a35;border-radius:12px;padding:6px 10px">
+🧠 <span class="mbar"><span id="sanityFill"></span></span><br>
+⚡ <span class="mbar"><span id="stamFill"></span></span><br>
+🔊 <span class="mbar"><span id="noiseFill"></span></span>
+<div id="timer" style="margin-top:3px;letter-spacing:2px">00:00</div></div>
+<div class="hud" id="inventory" style="left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:7px"></div>
+<div id="ending" style="position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px">
+<h1 style="letter-spacing:7px;font-weight:400">YOU ESCAPED</h1>
+<p id="endingText" style="color:#b7a97f;line-height:1.7;max-width:560px"></p>
+<button onclick="location.reload()" style="background:linear-gradient(180deg,#8c1414,#5c0b0b);color:#f3e5c3;border:1px solid #c9a227;border-radius:12px;padding:13px 44px;font-size:17px;letter-spacing:4px;font-family:Georgia,serif">PLAY AGAIN</button></div>`;
+document.body.appendChild(hud2);
+const style2=document.createElement('style');
+style2.textContent=`.mbar{width:74px;height:6px;background:#333;border-radius:3px;display:inline-block;vertical-align:middle;margin:2px 0}
+.mbar span{display:block;height:100%;width:100%;border-radius:3px}
+#sanityFill{background:#9fd0ff}#stamFill{background:#ffd166}#noiseFill{background:#ff5b6a;width:0%}
+.slot{width:52px;height:52px;border-radius:12px;background:rgba(0,0,0,.55);border:1px solid #6b5a35;display:flex;align-items:center;justify-content:center;font-size:23px}`;
+document.head.appendChild(style2);
+
+// ghost
+const ghost=new THREE.Group();scene.add(ghost);
+const gown=new THREE.Mesh(new THREE.CylinderGeometry(.34,.8,2.1,14),
+ new THREE.MeshStandardMaterial({color:0xb8b2a4,roughness:1}));
+gown.position.y=1.05;gown.castShadow=true;ghost.add(gown);
+const gHead=new THREE.Mesh(new THREE.SphereGeometry(.24,16,14),
+ new THREE.MeshStandardMaterial({color:0xcfc4b4,roughness:.9}));
+gHead.position.y=2.32;gHead.rotation.z=.38;ghost.add(gHead);
+const gHair=new THREE.Mesh(new THREE.CylinderGeometry(.27,.44,1.2,12),
+ new THREE.MeshStandardMaterial({color:0x0a0908,roughness:1}));
+gHair.position.set(0,1.98,.06);ghost.add(gHair);
+function gArm(sx){const p=new THREE.Group();p.position.set(sx*.37,1.95,0);ghost.add(p);
+ const a=new THREE.Mesh(new THREE.CylinderGeometry(.055,.04,1.4,8),
+  new THREE.MeshStandardMaterial({color:0xb8b2a4,roughness:1}));
+ a.position.y=-.7;p.add(a);p.rotation.z=sx*.32;return p;}
+const gArmL=gArm(-1),gArmR=gArm(1);
+const ghostLight=new THREE.PointLight(0x8fb7ff,8,12,1.8);scene.add(ghostLight);
+const diff=localStorage.getItem('nf_diff')||'Normal';
+const G={pos:new THREE.Vector3(0,5.55,-12),state:'PATROL',wp:0,timer:0,tx:0,tz:0,ty:5.55,
+ speedMul:diff==='Nightmare'?1.25:diff==='Easy'?.8:1,
+ path:[[0,5.55,-12],[0,0,0],[-12,0,12],[12,0,12],[-40,0,0],[40,0,0],[0,9.45,12],[-52,9.2,0],[52,9.2,0],[0,0,-30]]};
+ghost.position.copy(G.pos);
+let sanity=100,stamina=100,noiseLevel=0,gameTime=0,hideMemory={};
+// audio
+let AC=null,heartGain=null;
+function startAudio(){if(AC)return;try{
+ AC=new (window.AudioContext||window.webkitAudioContext)();
+ const len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+ for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*.5;
+ const src=AC.createBufferSource();src.buffer=buf;src.loop=true;
+ const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=300;
+ const g=AC.createGain();g.gain.value=.04;
+ src.connect(f).connect(g).connect(AC.destination);src.start();
+ const ho=AC.createOscillator();ho.type='sine';ho.frequency.value=52;
+ heartGain=AC.createGain();heartGain.gain.value=0;
+ ho.connect(heartGain).connect(AC.destination);ho.start();
+}catch(e){}}
+function beep(fr,dur=.18,type='sine',vol=.12){if(!AC)return;
+ const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=fr;
+ g.gain.setValueAtTime(vol,AC.currentTime);
+ g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+dur);
+ o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+dur);}
+// items per GDD table
+const ITEMS=[
+ ['key1','🗝️',17,0,13,'Key 1 — kitchen drawer'],
+ ['key2','🗝️',-14,5.55,15.5,'Key 2 — bedroom nightstand'],
+ ['key3','🗝️',0,5.55,-14.5,'Key 3 — magic room altar'],
+ ['chem','🧪',64,9.2,6,'Lab chemical'],
+ ['medvial','💊',-44,0,8.6,'Medicine vial'],
+ ['fuse','🔌',-19,0,6,'Generator fuse'],
+ ['wirecutter','✂️',60,18.4,8.5,'Wire cutter — principal safe'],
+ ['carkey','🔑',-55,13.8,-8,'Car key — doctor cabin'],
+ ['carbatt','🔋',-20,0,8.8,'Car battery'],
+ ['petrol','⛽',6,-4.2,11,'Petrol — generator room'],
+ ['rope1','🪢',14,9.45,15,'Rope 1 — attic'],
+ ['rope2','🪢',-52,0,40,'Rope 2 — old well'],
+ ['sanitymed','💉',-46,9.2,8,'Sanity medicine'],
+ ['battery','🔦',18,0,37.5,'Torch battery — guard hut'],
+];
+const inventory=new Set(JSON.parse(localStorage.getItem('nf_items')||'[]'));
+const pickups=[];
+for(const [id,icon,x,y,z,label] of ITEMS){
+ if(inventory.has(id))continue;
+ const g=new THREE.Group();g.position.set(x,y+1.05,z);scene.add(g);
+ const mat=new THREE.MeshStandardMaterial({color:0xffc93c,emissive:0x8a5d00,
+  emissiveIntensity:1.0,roughness:.3,metalness:.6});
+ const m=new THREE.Mesh(new THREE.OctahedronGeometry(.3),mat);g.add(m);
+ const pl=new THREE.PointLight(0xffc93c,5,7,1.8);pl.position.set(x,y+1.5,z);scene.add(pl);
+ pickups.push({id,icon,x,y,z,label,g,light:pl,taken:false});}
+function renderInventory(){
+ const el=document.getElementById('inventory');
+ const icons=[...inventory].map(id=>{const it=ITEMS.find(i=>i[0]===id);return it?it[1]:'•';});
+ el.innerHTML=[0,1,2,3].map(i=>`<div class="slot">${icons[i]||''}</div>`).join('')
+  +(icons.length>4?`<div class="slot" style="font-size:14px">+${icons.length-4}</div>`:'');
+ document.getElementById('keys').textContent=
+  '🗝️ '+['key1','key2','key3'].filter(k=>inventory.has(k)).length+' / 3';
+}
+renderInventory();
+function saveGame(){localStorage.setItem('nf_items',JSON.stringify([...inventory]));
+ localStorage.setItem('nf_save',JSON.stringify({x:P.pos.x,z:P.pos.z,y:P.y,t:gameTime}));}
+function ending(title,text){document.getElementById('endingText').innerHTML=
+ '<b>'+title+'</b><br><br>'+text+'<br><br>Time: '+document.getElementById('timer').textContent;
+ document.getElementById('ending').style.display='flex';beep(523,.6,'sine',.14);
+ localStorage.removeItem('nf_save');}
+// escape interact points
+const ESCAPES=[
+ {x:0,y:0,z:19,label:'Main Door',need:['key1','key2','key3'],
+  title:'ENDING 1 — MAIN DOOR',
+  text:'Teeno taale khule. Tum bahar bhaage — bijli chamki aur teesri manzil ki khidki me Matriarch khadi thi.'},
+ {x:0,y:-4.2,z:-47,label:'Tunnel Gate',need:['chem','medvial'],
+  title:'ENDING 2 — RIVER TUNNEL',
+  text:'Acid mixture ne zang laga taala gala diya. Tum paani se hokar nadi paar kar gaye, peeche gate band ho gaya.'},
+ {x:0,y:0,z:56,label:'Electric Gate',need:['fuse','wirecutter'],
+  title:'ENDING 3 — GARDEN GATE',
+  text:'Bijli band, taar kate. Tum andheri sadak par bhaage, peeche school ki ghanti bajti rahi.'},
+ {x:-13,y:0,z:50,label:'Old Car',need:['carkey','carbatt','petrol'],
+  title:'ENDING 4 — PARKING CAR',
+  text:'Engine garja, ghost parking me daudi — lekin car gate todkar nikal gayi. Sheeshe me ek pal wo dikhi thi.'},
+ {x:18,y:9.45,z:12,label:'Broken Roof',need:['rope1','rope2'],
+  title:'ENDING 5 — ROOF ROPE',
+  text:'Do rassi jodkar tum chhat se utre, jhadiyon me gire aur deewar chadhkar bahar nikal gaye.'},
+];
+let nearEscape=null,nearItem=null;
+const _origInteract=interactBtn.onclick;
+interactBtn.addEventListener('click',()=>{
+ if(nearItem&&!nearItem.taken){
+  nearItem.taken=true;nearItem.g.visible=false;nearItem.light.visible=false;
+  inventory.add(nearItem.id);renderInventory();saveGame();beep(880,.22);
+  showMsg('Mila: '+nearItem.label);
+  if(nearItem.id==='battery')P.battery=100;
+  if(nearItem.id==='sanitymed')sanity=100;
+  nearItem=null;return;}
+ if(nearEscape){
+  const missing=nearEscape.need.filter(n=>!inventory.has(n));
+  if(missing.length){showMsg(nearEscape.label+' band hai — chahiye: '+
+   missing.map(m=>ITEMS.find(i=>i[0]===m)[5]).join(', '));beep(140,.3,'square',.06);return;}
+  ending(nearEscape.title,nearEscape.text);return;}
+});
+// clone door teleport (school ground classrooms)
+let cloneCooldown=0;
+function gddTick(dt,mag,sprinting){
+ gameTime+=dt;
+ const mm=String(Math.floor(gameTime/60)).padStart(2,'0'),
+       ss=String(Math.floor(gameTime%60)).padStart(2,'0');
+ document.getElementById('timer').textContent=mm+':'+ss;
+ // noise
+ noiseLevel=P.crouch&&mag>.12?2:sprinting&&mag>.12?18:mag>.12?8:0;
+ if(P.pos.y<-1&&mag>.12)noiseLevel=Math.max(noiseLevel,16); // water splash
+ document.getElementById('noiseFill').style.width=Math.min(100,noiseLevel*5)+'%';
+ // stamina / sanity
+ stamina=Math.max(0,Math.min(100,stamina+(sprinting&&mag>.12?-dt*16:dt*11)));
+ const gDist=Math.hypot(P.pos.x-G.pos.x,P.pos.z-G.pos.z)+Math.abs(P.y-G.pos.y)*1.4;
+ sanity=Math.max(0,Math.min(100,sanity+((gDist<10||P.battery<=0)?-dt*3.2:dt*1.4)));
+ document.getElementById('sanityFill').style.width=sanity+'%';
+ document.getElementById('stamFill').style.width=stamina+'%';
+ if(heartGain)heartGain.gain.value=gDist<18?Math.max(0,(18-gDist)/18)*.15:0;
+ // hiding: crouch near wardrobe/curtain/bed spots
+ const hideSpots=[[-20,10],[44,-8],[-60,8],[20,12],[-52,40]];
+ const hiding=P.crouch&&hideSpots.some(s=>Math.hypot(P.pos.x-s[0],P.pos.z-s[1])<2.6);
+ // ghost state machine
+ G.timer-=dt;
+ const hearR=noiseLevel*(diff==='Nightmare'?1.35:1);
+ const seeR=P.battery>0?20:13;
+ if(G.state!=='CHASE'&&gDist<seeR&&Math.abs(P.y-G.pos.y)<3&&!hiding)G.state='CHASE';
+ else if(G.state==='PATROL'&&gDist<hearR&&noiseLevel>4){
+  G.state='INVESTIGATE';G.tx=P.pos.x;G.tz=P.pos.z;G.ty=P.y;G.timer=7;}
+ let tx,tz,ty,sp=2.0;
+ if(G.state==='PATROL'){const wp=G.path[G.wp];tx=wp[0];ty=wp[1];tz=wp[2];
+  if(Math.hypot(G.pos.x-tx,G.pos.z-tz)<1.6&&Math.abs(G.pos.y-ty)<1)G.wp=(G.wp+1)%G.path.length;}
+ else if(G.state==='INVESTIGATE'){tx=G.tx;tz=G.tz;ty=G.ty;sp=3.0;
+  if(G.timer<0)G.state='PATROL';}
+ else if(G.state==='CHASE'){tx=P.pos.x;tz=P.pos.z;ty=P.y;
+  sp=(Math.abs(P.pos.x-44)<20&&P.pos.z>30?4.3:3.6)*G.speedMul;
+  if(gDist>26||hiding&&gDist>7){G.state='COOLDOWN';G.timer=10;}}
+ else{tx=G.pos.x;tz=G.pos.z;ty=G.pos.y;sp=0;
+  if(G.timer<0){G.state='PATROL';
+   const wp=G.path[Math.floor(Math.random()*G.path.length)];
+   G.pos.set(wp[0],wp[1],wp[2]);}}
+ const ang=Math.atan2(tx-G.pos.x,tz-G.pos.z);
+ if(sp>0){G.pos.x+=Math.sin(ang)*sp*dt;G.pos.z+=Math.cos(ang)*sp*dt;
+  G.pos.y+=(ty-G.pos.y)*Math.min(1,dt*1.6);}
+ ghost.position.set(G.pos.x,G.pos.y+Math.sin(performance.now()*.0022)*.09,G.pos.z);
+ ghost.rotation.y=ang;
+ const reach=G.state==='CHASE'?.95:0;
+ gArmL.rotation.x=Math.sin(performance.now()*.003)*.35-reach;
+ gArmR.rotation.x=-Math.sin(performance.now()*.003)*.35-reach;
+ ghostLight.position.set(G.pos.x,G.pos.y+2.2,G.pos.z);
+ if(gDist<1.35&&Math.abs(P.y-G.pos.y)<2.2){
+  beep(70,.8,'sawtooth',.2);showMsg('Matriarch ne pakad liya! Wapas shuru se…');
+  P.pos.set(0,0,30);P.y=0;P.yaw=Math.PI;P.camYaw=Math.PI;
+  sanity=Math.max(30,sanity-35);G.state='COOLDOWN';G.timer=6;
+  G.pos.set(0,5.55,-12);saveGame();}
+ // pickups near
+ nearItem=null;
+ for(const pk of pickups){if(pk.taken)continue;
+  pk.g.rotation.y+=dt*2.4;
+  pk.g.position.y=pk.y+1.05+Math.sin(performance.now()*.003+pk.x)*.1;
+  if(Math.hypot(P.pos.x-pk.x,P.pos.z-pk.z)<1.7&&Math.abs(P.y-pk.y)<2.2)nearItem=pk;}
+ nearEscape=null;
+ for(const e of ESCAPES)
+  if(Math.hypot(P.pos.x-e.x,P.pos.z-e.z)<3.4&&Math.abs(P.y-e.y)<2.6)nearEscape=e;
+ if(nearItem||nearEscape)interactBtn.style.display='block';
+ interactBtn.innerHTML=nearItem?'✋<br>PICK':nearEscape?'✋<br>ESCAPE':'✋<br>OPEN';
+ // clone classroom loop: crossing school corridor door teleports to twin room
+ cloneCooldown-=dt;
+ if(cloneCooldown<0&&Math.abs(P.pos.x-48)<.8&&Math.abs(P.pos.z-1)<1.2&&P.y<2){
+  P.pos.x=39.5;cloneCooldown=4;showMsg('Ye kamra to wahi hai…?');beep(220,.4,'sine',.05);}
+}
+
 // ---------- controls ----------
 const joy={x:0,y:0,id:null};const joyEl=document.getElementById('joy'),stick=document.getElementById('stick');
 function joyMove(e){const r=joyEl.getBoundingClientRect();
@@ -1094,7 +1304,8 @@ interactBtn.addEventListener('click',()=>{
   return;}
  if(Math.hypot(P.pos.x,P.pos.z-hd)<3.4&&!nearDoor){
   const md=window.__mainDoor;md.open=!md.open;
-  mainCollider.x1=md.open?999:-1.7;mainCollider.x2=md.open?1000:1.7;
+  if(md.open){const ci=colliders.indexOf(mainCollider);if(ci>=0)colliders.splice(ci,1);}
+  else if(!colliders.includes(mainCollider))colliders.push(mainCollider);
   showMsg(md.open?'Main darwaza khula — andar jao':'Main darwaza band');return;}
  if(!nearDoor)return;
  const u=nearDoor.pivot.userData;u.open=!u.open;u.target=u.open?-1.85:0;
@@ -1111,10 +1322,10 @@ function updateDot(){ // world x[-80,80] z[-60,60] -> blueprint approx
  dot.style.top=((P.pos.z+62)/124*100)+'%';}
 document.getElementById('pauseBtn').onclick=()=>showMsg('Pause — structure demo');
 document.getElementById('enter').onclick=async()=>{
- document.getElementById('start').style.display='none';
+ document.getElementById('start').style.display='none';startAudio();
  try{await document.documentElement.requestFullscreen();
   await screen.orientation.lock('landscape');}catch(e){}
- showMsg('Main darwaze ke paas jaakar OPEN dabao');};
+ showMsg('3 chaabi dhundho ya koi aur raasta — ghost se bachkar!');};
 const placeEl=document.getElementById('place');
 function placeName(x,z){
  if(Math.abs(x)<cw&&Math.abs(z)<cd)return'AANGAN';
@@ -1161,7 +1372,7 @@ function tick(){
  let ix=joy.x,iz=joy.y;
  if(keys['w'])iz-=1;if(keys['s'])iz+=1;if(keys['a'])ix-=1;if(keys['d'])ix+=1;
  const mag=Math.min(1,Math.hypot(ix,iz));
- const sprinting=P.sprint||keys['shift'];
+ const sprinting=(P.sprint||keys['shift'])&&stamina>2;
  const speed=P.crouch?1.9:(sprinting?6.8:4.3);
  if(mag>.12){
   const ang=Math.atan2(ix,-iz)+P.camYaw;
@@ -1250,6 +1461,7 @@ player.rotation.y=P.yaw;
  mainPivotR.rotation.y+=(-mdA-mainPivotR.rotation.y)*Math.min(1,dt*5);
  placeEl.textContent=placeName(P.pos.x,P.pos.z);
  if(mapWrap.style.display==='flex')updateDot();
+ gddTick(dt,mag,sprinting);
  cullTimer+=dt;if(cullTimer>.6){cullTimer=0;runCull();}
  fpsFrames++;fpsTime+=dt;
  if(fpsTime>2.5){const fps=fpsFrames/fpsTime;fpsFrames=0;fpsTime=0;
@@ -1258,6 +1470,6 @@ player.rotation.y=P.yaw;
  renderer.render(scene,camera);
 }
 if(location.search.includes('test')){joy.y=-1;setInterval(()=>{placeEl.textContent='TEST pos '+P.pos.x.toFixed(1)+','+P.pos.z.toFixed(1);},300);}
-if(location.search.includes('demo'))document.getElementById('start').style.display='none';
+if(location.search.includes('demo'))document.getElementById('start').style.display='none';startAudio();
 tick();
 </script></body></html>
